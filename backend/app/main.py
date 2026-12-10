@@ -1,22 +1,28 @@
 from fastapi import FastAPI
 
-from backend.app.core.config import Settings
-from backend.app.api.routes import home, health
+from backend.app.core.config import settings
+from backend.app.api.routes import home, health, about
 
 app = FastAPI(
-    title=Settings.APP_NAME,
-    description=Settings.APP_DESCRIPTION,
-    version=Settings.APP_VERSION
+    title=settings.APP_NAME,
+    description=settings.APP_DESCRIPTION,
+    version=settings.APP_VERSION
 )
 
 app.include_router(
     home.router,
-    prefix=Settings.APP_PREFiX,
+    prefix=settings.APP_PREFIX,
     tags=["Home"]
 )
 
 app.include_router(
     health.router,
-    prefix=Settings.APP_PREFIX,
+    prefix=settings.APP_PREFIX,
     tags=["Health"]
+)
+
+app.include_router(
+    about.router,
+    prefix=settings.APP_PREFIX,
+    tags=["About"]
 )
