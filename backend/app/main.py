@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from backend.app.core.config import settings
-from backend.app.api.routes import home, health, about
+from backend.app.api.routes import home, health, about, customers
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -25,4 +25,10 @@ app.include_router(
     about.router,
     prefix=settings.APP_PREFIX,
     tags=["About"]
+)
+
+app.include_router(
+    customers.router,
+    prefix=settings.APP_PREFIX,
+    tags=["Customers"]
 )
