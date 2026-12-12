@@ -1,7 +1,10 @@
 from fastapi import FastAPI
 
 from backend.app.core.config import settings
-from backend.app.api.routes import home, health, about, customers
+from backend.app.api.routes import (
+    home, health, about, customers,
+    datasets
+)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -31,4 +34,10 @@ app.include_router(
     customers.router,
     prefix=settings.APP_PREFIX,
     tags=["Customers"]
+)
+
+app.include_router(
+    datasets.router,
+    prefix=f"{settings.APP_PREFIX}/datasets",
+    tags=["Datasets"]
 )
