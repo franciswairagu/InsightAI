@@ -237,7 +237,7 @@ def load_csv(file_content: bytes) -> pd.DataFrame:
         df = pd.read_csv(BytesIO(file_content))
 
     except pd.errors.EmptyDataError:
-        raise CSVValidationError("The CSV file is empty.$28$")
+        raise CSVValidationError("The CSV file is empty.$08$")
 
     except pd.errors.ParserError:
         raise CSVValidationError(
