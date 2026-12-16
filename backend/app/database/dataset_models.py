@@ -77,6 +77,11 @@ class DatasetColumn(Base):
         nullable=False
     )
 
+    database_column_name: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True
+    )
+
     inferred_type: Mapped[str] = mapped_column(
         String(50),
         nullable=False
@@ -96,3 +101,4 @@ class DatasetColumn(Base):
     dataset: Mapped["Dataset"] = relationship(
         back_populates="columns"
     )
+

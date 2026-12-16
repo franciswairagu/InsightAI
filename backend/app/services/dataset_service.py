@@ -1,3 +1,4 @@
+import re
 from io import BytesIO
 from uuid import uuid4
 from sqlalchemy.orm import Session
@@ -5,7 +6,13 @@ from backend.app.database.dataset_models import (
     Dataset,
     DatasetColumn
 )
-
+from sqlalchemy import (
+    String, Integer, Boolean,
+    Numeric, Date, DateTime,
+    Float, MetaData, Table, Column
+)
+from backend.app.database.connection import engine
+from decimal import Decimal
 import pandas as pd
 
 
@@ -48,7 +55,7 @@ def inspect_csv(file_content: bytes) -> dict:
         "column_names": df.columns.tolist(),
         "column_types": {
             column: str(dtype)
-            for column, dtype in df.dtypes.items()
+            for column, dtype in df.dtype.items()
         },
         "missing_values": {
             column: int(count)
@@ -63,6 +70,7 @@ def register_dataset(
         db: Session,
         filename: str,
         report: dict,
+        database_columns: list[str]
 ) -> Dataset:
 
     dataset = Dataset(
@@ -83,7 +91,8 @@ def register_dataset(
                 column_name=column_name,
                 inferred_type=report["column_types"][column_name],
                 ordinal_position=position,
-                missing_count=report["missing_values"][column_name]
+                missing_count=report["missing_values"][column_name],
+                database_column_name=database_columns[position - 1]
             )
 
             dataset.columns.append(column)
@@ -92,11 +101,335 @@ def register_dataset(
 
         dataset.table_name = f"dataset_{dataset.dataset_id:06d}"
 
-        db.commit()
-        db.refresh(dataset)
 
     except Exception:
         db.rollback()
         raise
 
     return dataset
+
+
+def normalize_column_name(col_name: str) ->str:
+    normalized = col_name.lower()
+    normalized = re.sub(r"[^a-z0-9]+", "_", normalized)
+    normalized = normalized.strip("_")
+
+    return normalized or "unnamed_column"
+
+
+def make_unique_column_names(columns: list[str]) -> list[str]:
+    used_names = set()
+    unique_names = []
+
+    for column in columns:
+        name = normalize_column_name(column)
+        candidate = name
+        counter = 2
+
+        while candidate in used_names:
+            candidate = f"{name}_{counter}"
+            counter += 1
+
+        used_names.add(candidate)
+        unique_names.append(candidate)
+
+    return unique_names
+
+
+def build_column_mapping(
+        columns: list[str]
+) -> dict[str, str]:
+
+    unique_names = make_unique_column_names(columns)
+
+    column_mapping = {}
+
+    for original_name, database_name in zip(columns, unique_names):
+        column_mapping[original_name] = database_name
+
+    return column_mapping
+
+
+def map_pandas_types(
+        series: pd.Series, column_name: str
+):
+    name = column_name.lower()
+
+    # Detect date columns 
+    if "date" in name or name.endswith("_at"):
+        parsed_dates = pd.to_datetime(series, errors="coerce")
+
+        if parsed_dates.notna().sum() == series.notna().sum():
+            has_time = (
+                parsed_dates.dropna().dt.time
+                != pd.Timestamp("00:00:00").time()
+            ).any()
+
+            return DateTime if has_time else Date
+
+    # Detect Monetary columns 
+    money_keywords = (
+        "price", "amount", "revenue", "cost",
+        "salary", "total", "profit"
+    )
+
+    if any(keyword in name for keyword in money_keywords):
+        return Numeric(14, 2)
+
+    # Detect boolean columns 
+    if pd.api.types.is_bool_dtype(series):
+        return Boolean
+
+    # Detect integers, including nullable whole numbers 
+    if pd.api.types.is_integer_dtype(series):
+        return Integer
+
+    if pd.api.types.is_float_dtype(series):
+        values = series.dropna()
+
+        if (values % 1 == 0).all():
+            return Integer
+
+        return Numeric(14, 4)
+
+    # Default to text 
+    return String(255)
+
+
+def build_dynamic_table(
+        df: pd.DataFrame,
+        table_name: str
+):
+    metadata = MetaData()
+
+    original_columns = df.columns.tolist()
+
+    database_columns = make_unique_column_names(original_columns)
+
+    columns = []
+
+    for position, (original_name, database_name) in enumerate(
+        zip(original_columns, database_columns)
+    ):
+        series = df.iloc[:, position]
+
+        sql_type = map_pandas_types(
+            series,
+            original_name
+        )
+
+        columns.append(
+            Column(database_name, sql_type)
+        )
+
+    dynamic_table = Table(
+        table_name,
+        metadata,
+        *columns,
+        schema="uploaded_data"
+    )
+
+    return dynamic_table, metadata, database_columns
+
+
+def load_csv(file_content: bytes) -> pd.DataFrame:
+    try:
+        df = pd.read_csv(BytesIO(file_content))
+
+    except pd.errors.EmptyDataError:
+        raise CSVValidationError("The CSV file is empty.$28$")
+
+    except pd.errors.ParserError:
+        raise CSVValidationError(
+            "The CSV file has an invalid structure."
+        )
+
+    except UnicodeDecodeError:
+        raise CSVValidationError(
+            "The CSV must use a supported text encoding."
+        )
+
+    if df.empty:
+        raise CSVValidationError(
+            "The CSV file contains no data rows."
+        )
+
+    if len(df.columns) == 0:
+        raise CSVValidationError(
+            "The CsV file has no columns."
+        )
+
+    return df
+
+
+def inspect_dataframe(df: pd.DataFrame) -> dict:
+    return {
+        "total_rows": int(df.shape[0]),
+        "total_columns": int(df.shape[1]),
+        "column_names": df.columns.tolist(),
+        "column_types": {
+            column: str(dtype)
+            for column, dtype in df.dtypes.items()
+        },
+        "missing_values": {
+            column: int(count)
+            for column, count in df.isnull().sum().items()
+        },
+        "duplicated_rows": int(df.duplicated().sum())
+    }
+
+def inspect_csv(file_content: bytes) -> dict:
+    df = load_csv(file_content)
+    return inspect_dataframe(df)
+    
+
+def prepare_records(
+        df: pd.DataFrame,
+        database_columns: list[str]
+) -> list[dict]:
+
+    records = []
+
+    for row in df.itertuples(index=False, name=None):
+        record = {}
+
+        for position, database_name in enumerate(database_columns):
+            original_name = df.columns[position]
+            series = df.iloc[:, position]
+            value = row[position]
+
+            if pd.isna(value):
+                value = None
+
+            elif isinstance(
+                map_pandas_types(series, original_name),
+                Date
+            ):
+                value = pd.to_datetime(value).date()
+
+            elif isinstance(
+                map_pandas_types(series, original_name),
+                DateTime
+            ):
+                value = pd.to_datetime(value).to_pydatetime()
+
+            elif isinstance(map_pandas_types(series, original_name), Numeric):
+                value = Decimal(str(value))
+
+            elif isinstance(
+                map_pandas_types(series, original_name),
+                Integer 
+            ):
+                value = int(value)
+
+            record[database_name] = value
+
+        records.append(record)
+
+    return records
+
+
+def store_dataset(
+        db: Session,
+        filename: str,
+        df: pd.DataFrame,
+        report: dict
+) -> Dataset:
+
+    database_columns = make_unique_column_names(
+        df.columns.tolist()
+    )
+
+    try:
+        # Register dataset metadata 
+        dataset = register_dataset(
+            db=db,
+            filename=filename,
+            report=report,
+            database_columns=database_columns
+        )
+
+        # Build it's physical PostgreSQL table 
+        dynamic_table, metadata, database_columns = (
+            build_dynamic_table(
+                df,
+                dataset.table_name
+            )
+        )
+
+        # Create table using the session's connection 
+        connection = db.connection()
+
+        dynamic_table.create(
+            bind=connection,
+            checkfirst=False
+        )
+
+        # Prepare and insert CSV records 
+        records = prepare_records(
+            df, 
+            database_columns
+        )
+
+        if records:
+            db.execute(
+                dynamic_table.insert(),
+                records
+            )
+
+        # Update dataset status 
+        dataset.status = "stored"
+
+        # Commit metadata, table and rows together 
+        db.commit()
+        db.refresh(dataset)
+
+        return dataset
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+
+sales = {"date": ["2026-12-01", "2026-12-02", "2026-12-03",
+         "2026-12-04", "2026-12-05"],
+"product": ["Laptop", "Mouse", "Keyboard",
+            "Laptop", "Mouse"],
+"quantity": [2, 5, 3, 2, None],
+"unit_price": [80000, 1500, 4500, 80000, 1500]
+}
+
+
+df = pd.DataFrame(sales)
+
+
+from backend.app.database.session import SessionLocal
+
+
+if __name__ == "__main__":
+    sample_csv = df.to_csv(index=False).encode("utf-8")
+
+    loaded_df = load_csv(sample_csv)
+    report = inspect_dataframe(loaded_df)
+
+    db = SessionLocal()
+
+    try:
+        dataset = store_dataset(
+            db=db,
+            filename="sales.csv",
+            df=loaded_df,
+            report=report
+        )
+
+        print("Dataset stored successfully!")
+        print("Dataset ID:", dataset.dataset_id)
+        print("Table name:", dataset.table_name)
+        print("Status:", dataset.status)
+
+    except Exception as error:
+        print("Storage failed:", error)
+
+    finally:
+        db.close()
