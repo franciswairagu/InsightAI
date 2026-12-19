@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from backend.app.services.query_service import get_dataset_schema
 from backend.app.services.llm_service import generate_sql
 from backend.app.services.sql_validator import validate_sql
-
+from backend.app.services.query_executor import execute_sql
 
 class UnanswerableQuestionError(Exception):
     pass
@@ -35,13 +35,16 @@ def prepare_query(
         dataset_schema
     )
 
+    execution_result = execute_sql(validated_sql)
+
     # Return the prepared query 
     return {
         "dataset_id": dataset_id,
         "question": question,
         "sql": validated_sql,
-        "explaination": generated.get(
+        "explanation": generated.get(
             "explanation",
             generated.get("explainable", "")
         ),
+        "results": execution_result
     }
