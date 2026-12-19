@@ -10,7 +10,7 @@ def is_date(value):
 
 
 def analyze_results(results: dict) -> dict:
-    columns = results["column"]
+    columns = results["columns"]
     rows = results["rows"]
 
     if not rows or len(columns) < 2:

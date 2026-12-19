@@ -6,6 +6,9 @@ from backend.app.core.config import settings
 from backend.app.services.llm_providers.gemini import (
     generate_with_gemini
 )
+from backend.app.services.llm_providers.gemini import (
+    generate_answer as gemini_generate_answer
+)
 
 class LLMConfigurationError(Exception):
     pass 
@@ -35,6 +38,31 @@ def generate_sql(
         return generate_with_gemini(
             question,
             dataset_schema
+        )
+
+    raise ValueError(
+        f"Unsupported LLM provider: {provider}"
+    )
+
+
+def generate_answer(
+        question: str,
+        explanation: str,
+        results: dict
+) -> str:
+
+    provider = settings.LLM_PROVIDER.lower()
+
+    if provider == "gemini":
+        return gemini_generate_answer(
+            question,
+            explanation,
+            results 
+        )
+
+    elif provider == "openai":
+        raise NotImplementedError(
+            "OpenAI answer generation is not implemented yet."
         )
 
     raise ValueError(

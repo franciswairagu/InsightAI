@@ -4,7 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.app.database.connection import engine
 
 
-class Queryexecutionerror(Exception):
+class QueryExecutionError(Exception):
     pass
 
 

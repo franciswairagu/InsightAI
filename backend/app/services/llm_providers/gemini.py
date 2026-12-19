@@ -1,3 +1,4 @@
+import json 
 from pydantic import BaseModel
 from google import genai
 from google.genai import types
@@ -17,6 +18,9 @@ class LLMConfigurationError(Exception):
 
 class SQLGenerationError(Exception):
     pass
+
+class AnswerGenerationResult(BaseModel):
+    answer: str 
 
 
 def generate_with_gemini(
@@ -105,4 +109,60 @@ USER QUESTION:
             f"Gemini API request failed: {error}"
         ) from error
 
-        
+
+def generate_answer(
+        question: str,
+        explanation: str,
+        results: dict
+) -> str:
+
+    if not results["rows"]:
+        return "No records matched your question."
+
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+    system_instruction = """
+        You are InsighAI a business data analyst.
+
+        Answer the user's question using ONLY the supplied SQL query results.
+
+        Rules:
+        1. Never invent figures, records, categories or trends.
+        2. Do not claim anything that cannot be supported by the results.
+        3. Use clear, concise business language.
+        4. Include relevant numerical values in your answer.
+        5. If the results are insufficient to answer the question,
+        clearly communicate that limitation.
+        6. The SQL explanation describes what the query does.
+        Do not mistake it for the actual findings.
+    """
+
+    prompt = f"""
+        USER QUESTION:
+        {question}
+
+        SQL EXPLANATION:
+        {explanation}
+
+        ACTUAL SQL RESULTS:
+        {json.dumps(results, default=str)}
+
+    Write a clear answer to the user's question based on these results.
+    """
+
+    response = client.models.generate_content(
+        model=settings.GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_schema=AnswerGenerationResult,
+            response_mime_type="application/json",
+            temperature=0.2
+        )
+    )
+
+    answer_result = AnswerGenerationResult.model_validate_json(
+        response.text
+    )
+
+    return answer_result.answer

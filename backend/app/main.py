@@ -5,6 +5,7 @@ from backend.app.api.routes import (
     home, health, about, customers,
     datasets
 )
+from backend.app.api.routes.queries import router as queries_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -40,4 +41,9 @@ app.include_router(
     datasets.router,
     prefix=f"{settings.APP_PREFIX}/datasets",
     tags=["Datasets"]
+)
+
+app.include_router(
+    queries_router,
+    prefix=settings.APP_PREFIX
 )

@@ -1,9 +1,10 @@
 from sqlalchemy.orm import Session
 
 from backend.app.services.query_service import get_dataset_schema
-from backend.app.services.llm_service import generate_sql
+from backend.app.services.llm_service import generate_sql, generate_answer
 from backend.app.services.sql_validator import validate_sql
 from backend.app.services.query_executor import execute_sql
+from backend.app.services.analytics_service import analyze_results
 
 class UnanswerableQuestionError(Exception):
     pass
@@ -35,7 +36,17 @@ def prepare_query(
         dataset_schema
     )
 
+    # Execute SQL 
     execution_result = execute_sql(validated_sql)
+
+    # Analyze results 
+    visualization = analyze_results(execution_result)
+
+    answer = generate_answer(
+        question=question,
+        explanation=generated["explanation"],
+        results=execution_result
+    )
 
     # Return the prepared query 
     return {
@@ -46,5 +57,7 @@ def prepare_query(
             "explanation",
             generated.get("explainable", "")
         ),
-        "results": execution_result
+        "answer": answer,
+        "results": execution_result,
+        "visualization": visualization
     }
