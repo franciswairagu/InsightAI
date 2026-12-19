@@ -11,6 +11,14 @@ class Settings(BaseSettings):
     APP_PREFIX: str = "/api/v1"
     DATABASE_URL: str | None = None
 
+    LLM_PROVIDER: str = "gemini"
+
+    GEMINI_API_KEY: str | None = None
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    
+    OPENAI_API_KEY: str | None = None
+    OPENAI_MODEL: str = "gpt-4.1-mini"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
