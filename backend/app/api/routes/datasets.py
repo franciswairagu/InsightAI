@@ -1,10 +1,23 @@
 from fastapi import (
     APIRouter, UploadFile, File, 
-    HTTPException, Depends
+    HTTPException, Depends, Query
 )
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import select, func
 
+from backend.app.database.dataset_models import Dataset
+from backend.app.schemas.dataset import (
+    DatasetSummary,
+    DatasetListResponse,
+    DatasetDetail,
+    DatasetSchemaResponse
+)
+from backend.app.services.query_service import (
+    get_dataset_schema,
+    DatasetNotFoundError,
+    DatasetSchemaError
+)
 from backend.app.database.dependancies import get_db
 from backend.app.services.dataset_service import (
     CSVValidationError,
@@ -81,3 +94,74 @@ async def upload_dataset(
 
     finally:
         await file.close()
+
+
+@router.get("", response_model=DatasetListResponse)
+def list_datasets(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db)
+):
+    total = db.scalar(
+        select(func.count()).select_from(Dataset)
+    )
+
+    statement = (
+        select(Dataset)
+        .order_by(Dataset.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+
+    datasets = db.scalars(statement).all()
+
+    return {
+        "datasets": datasets,
+        "total": total or 0,
+        "limit": limit,
+        "offset": offset
+    }
+
+
+
+@router.get("/{dataset_id}", response_model=DatasetDetail)
+def get_dataset_details(
+    dataset_id: int,
+    db: Session = Depends(get_db)
+):
+    dataset = db.get(Dataset, dataset_id)
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    return dataset
+
+
+@router.get(
+    "/{dataset_id}/schema",
+    response_model=DatasetSchemaResponse
+)
+def retrieve_dataset_schema(
+    dataset_id: int,
+    db: Session = Depends(get_db)
+):
+    try:
+        return get_dataset_schema(
+            db=db,
+            dataset_id=dataset_id
+        )
+
+    except DatasetNotFoundError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        ) from error
+
+    except DatasetSchemaError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
+        ) from error
