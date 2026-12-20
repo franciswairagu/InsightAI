@@ -5,6 +5,7 @@ from backend.app.services.llm_service import generate_sql, generate_answer
 from backend.app.services.sql_validator import validate_sql
 from backend.app.services.query_executor import execute_sql
 from backend.app.services.analytics_service import analyze_results
+from backend.app.services.query_history_service import save_query_history
 
 class UnanswerableQuestionError(Exception):
     pass
@@ -48,8 +49,20 @@ def prepare_query(
         results=execution_result
     )
 
+    saved_query = save_query_history(
+        db=db,
+        dataset_id=dataset_id,
+        question=question,
+        sql_query=validated_sql,
+        explanation=generated["explanation"],
+        answer=answer,
+        results=execution_result,
+        visualization=visualization
+    )
+
     # Return the prepared query 
     return {
+        "query_id": saved_query.id,
         "dataset_id": dataset_id,
         "question": question,
         "sql": validated_sql,
@@ -59,5 +72,6 @@ def prepare_query(
         ),
         "answer": answer,
         "results": execution_result,
-        "visualization": visualization
+        "visualization": visualization,
+        "created_at": saved_query.created_at
     }

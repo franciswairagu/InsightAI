@@ -27,6 +27,7 @@ if config.config_file_name is not None:
 from backend.app.database.base import Base
 from backend.app.database import models
 from backend.app.database import dataset_models
+from backend.app.database import query_models
 
 target_metadata = Base.metadata
 

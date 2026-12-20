@@ -1,6 +1,6 @@
 from typing import Any, Literal
-from pydantic import BaseModel, Field
-
+from pydantic import BaseModel, Field, ConfigDict
+from datetime import datetime
 
 class QueryRequest(BaseModel):
     question: str = Field(
@@ -25,9 +25,41 @@ class VisualizationResponse(BaseModel):
 
 class QueryResponse(BaseModel):
     dataset_id: int
+    query_id: int
+    created_at: datetime
     question: str
     sql: str
     explanation: str
     answer: str
     results: QueryResults
     visualization: VisualizationResponse
+
+
+class QueryHistorySummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    dataset_id: int
+    question: str
+    answer: str
+    created_at: datetime
+
+
+class QueryHistoryDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    dataset_id: int
+    question: str
+    sql_query: str
+    explanation: str
+    answer: str
+    results: dict[str, Any]
+    visualization: dict[str, Any]
+    created_at: datetime
+
+
+class QueryHistoryListResponse(BaseModel):
+    queries: list[QueryHistorySummary]
+    limit: int
+    offset: int

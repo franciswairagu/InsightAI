@@ -1,8 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from backend.app.database.dependancies import get_db
-from backend.app.schemas.query import QueryRequest, QueryResponse
+from backend.app.schemas.query import (
+    QueryRequest, QueryResponse,
+    QueryHistorySummary,
+    QueryHistoryDetail,
+    QueryHistoryListResponse
+)
 from backend.app.services.query_engine import (
     prepare_query,
     UnanswerableQuestionError
@@ -11,14 +16,20 @@ from backend.app.services.query_service import (
     DatasetNotFoundError,
     DatasetSchemaError
 )
+from backend.app.services.query_history_service import (
+    get_dataset_query_history,
+    get_query_by_id
+)
 from backend.app.services.sql_validator import SQLValidationError
 from backend.app.services.query_executor import QueryExecutionError
-
+from backend.app.database.dataset_models import Dataset
 
 router = APIRouter(
     prefix="/datasets",
     tags=["Queries"]
 )
+
+history_router = APIRouter(tags=["Query History"])
 
 @router.post(
     "/{dataset_id}/query",
@@ -65,3 +76,58 @@ def ask_dataset(
             status_code=500,
             detail="The generated query could not be executed"
         ) from error
+
+
+@history_router.get(
+    "/api/v1/datasets/{dataset_id}/queries",
+    response_model=QueryHistoryListResponse
+)
+def list_dataset_queries(
+    dataset_id : int,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db)
+):
+    dataset = db.get(Dataset, dataset_id)
+
+    if dataset is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset not found"
+        )
+
+    queries = get_dataset_query_history(
+        db=db,
+        dataset_id=dataset_id,
+        limit=limit,
+        offset=offset
+    )
+
+    return {
+        "queries": queries,
+        "limit": limit,
+        "offset": offset
+    }
+
+
+@history_router.get(
+    "/api/v1/queries/{query_id}",
+    response_model=QueryHistoryDetail
+)
+def retrieve_query(
+    query_id: int,
+    db: Session = Depends(get_db)
+):
+    query = get_query_by_id(
+        db=db,
+        query_id=query_id
+    )
+
+    if query is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Query history record not found"
+        )
+
+    return query
+
