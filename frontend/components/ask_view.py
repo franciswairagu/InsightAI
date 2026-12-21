@@ -95,6 +95,48 @@ def render_visualization(result):
 
     st.plotly_chart(fig, width="stretch")
 
+
+def render_kpi(result):
+    results = result.get("results", {})
+    
+    columns = results.get("columns", [])
+    rows = results.get("rows", [])
+
+    # A single numerical result is a KPI candidate 
+    if len(columns) != 1 or len(rows) != 1:
+        return False
+
+    column = columns[0]
+    value = rows[0].get(column)
+
+    if value is None:
+        return False
+
+    try:
+        numeric_value = float(value)
+    except (ValueError, TypeError):
+        return False
+
+    # Make the column name readable 
+    label = column.replace("_", " ").title()
+
+    # Format percentages without multiplying again 
+    if "percentage" in column.lower() or "percent" in column.lower():
+        display_value = f"{numeric_value:,.2f}%"
+    else:
+        display_value = f"{numeric_value:,.2f}"
+
+    st.subheader("Key metric")
+
+    st.metric(
+        label=label,
+        value=display_value
+    )
+
+    return True
+
+
+
 def render_ask_view():
     st.title("Ask InsightAI")
     st.caption("Ask questions about your data in plain English.")
@@ -225,8 +267,11 @@ def render_ask_view():
 
     st.caption(f"Query ID: {result.get('query_id', 'unavailable')}")
 
+    render_kpi(result)
     render_visualization(result)
 
+    # st.write("Complete query response")
+    # st.json(result)
     # st.write("Generated SQL")
     # st.code(result.get("sql"), language="sql")
 
