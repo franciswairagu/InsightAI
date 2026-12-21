@@ -102,36 +102,58 @@ def render_kpi(result):
     columns = results.get("columns", [])
     rows = results.get("rows", [])
 
-    # A single numerical result is a KPI candidate 
-    if len(columns) != 1 or len(rows) != 1:
+    # KPI queries should return exactly one row 
+    if len(rows) != 1 or not columns:
         return False
 
-    column = columns[0]
-    value = rows[0].get(column)
+    row = rows[0]
+    metrics = []
 
-    if value is None:
+    for column in columns:
+        value = row.get(column)
+
+        if value is None or isinstance(value, bool):
+            continue
+
+
+        try:
+            numeric_value = float(value)
+        except (ValueError, TypeError):
+            return False
+
+        # Make the column name readable 
+        label = column.replace("_", " ").title()
+
+        # Format percentages without multiplying again 
+        if "percentage" in column.lower() or "percent" in column.lower():
+            display_value = f"{numeric_value:,.2f}%"
+
+        elif numeric_value.is_integer():
+            display_value = f"{numeric_value:,.0f}"
+        else:
+            display_value = f"{numeric_value:,.2f}"
+
+        metrics.append({
+            "label": label,
+            "value": display_value
+        })
+
+    if not metrics:
         return False
 
-    try:
-        numeric_value = float(value)
-    except (ValueError, TypeError):
-        return False
+    st.subheader("Key Metrics")
 
-    # Make the column name readable 
-    label = column.replace("_", " ").title()
+    # Display a maximum of four KPI cards per row 
+    for  start in range(0, len(metrics), 4):
+        metric_batch = metrics[start:start + 4]
+        ui_columns = st.columns(len(metric_batch))
 
-    # Format percentages without multiplying again 
-    if "percentage" in column.lower() or "percent" in column.lower():
-        display_value = f"{numeric_value:,.2f}%"
-    else:
-        display_value = f"{numeric_value:,.2f}"
-
-    st.subheader("Key metric")
-
-    st.metric(
-        label=label,
-        value=display_value
-    )
+        for ui_column, metric in zip(ui_columns, metric_batch):
+            with ui_column:
+                st.metric(
+                    label=metric["label"],
+                    value=metric["value"]
+                )
 
     return True
 
