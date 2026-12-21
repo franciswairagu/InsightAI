@@ -289,8 +289,10 @@ def render_ask_view():
 
     st.caption(f"Query ID: {result.get('query_id', 'unavailable')}")
 
-    render_kpi(result)
-    render_visualization(result)
+    has_kpi = render_kpi(result)
+
+    if not has_kpi:
+        render_visualization(result)
 
     # st.write("Complete query response")
     # st.json(result)
