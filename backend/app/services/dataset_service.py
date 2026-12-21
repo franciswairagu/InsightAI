@@ -9,7 +9,7 @@ from backend.app.database.dataset_models import (
 from sqlalchemy import (
     String, Integer, Boolean,
     Numeric, Date, DateTime,
-    Float, MetaData, Table, Column
+    Float, MetaData, Table, Column, Text
 )
 from backend.app.database.connection import engine
 from decimal import Decimal
@@ -193,7 +193,7 @@ def map_pandas_types(
         return Numeric(14, 4)
 
     # Default to text 
-    return String(255)
+    return Text()
 
 
 def build_dynamic_table(

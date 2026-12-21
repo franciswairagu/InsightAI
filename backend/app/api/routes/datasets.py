@@ -26,6 +26,10 @@ from backend.app.services.dataset_service import (
     store_dataset
 )
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 MAX_FILE_SIZE = 5 * 1024 * 1024 # 5MB
@@ -87,6 +91,7 @@ async def upload_dataset(
 
     except SQLAlchemyError:
         db.rollback()
+        logger.exception("Dataset upload failed during database operation.")
         raise HTTPException(
             status_code=500,
             detail="Dataset storage failed$2002$"
