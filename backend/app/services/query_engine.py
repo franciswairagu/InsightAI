@@ -41,7 +41,10 @@ def prepare_query(
     execution_result = execute_sql(validated_sql)
 
     # Analyze results 
-    visualization = analyze_results(execution_result)
+    visualization = analyze_results(
+        execution_result,
+        question=question
+    )
 
     answer = generate_answer(
         question=question,
