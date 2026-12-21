@@ -1,0 +1,116 @@
+import os
+import requests
+
+
+API_BASE_URL = os.getenv(
+    "API_BASE_URL",
+    "http://127.0.0.1:8000/api/v1"
+)
+
+class APIError(Exception):
+    pass
+
+
+def _request(method, endpoint, **kwargs):
+    url = f"{API_BASE_URL}{endpoint}"
+
+    try:
+        response = requests.request(
+            method=method,
+            url=url,
+            timeout=120,
+            **kwargs
+        )
+
+        response.raise_for_status()
+        return response.json()
+
+    except requests.exceptions.HTTPError as error:
+        try:
+            detail = error.response.json().get(
+                "detail",
+                "The API request failed."
+            )
+
+        except (ValueError, AttributeError):
+            detail = "The API request failed."
+
+        raise APIError(str(detail)) from error
+
+    except requests.exceptions.ConnectionError as error:
+        raise APIError(
+            "Cannot connect to InsightAI's backend."
+            "Check that the FastAPI server is running."
+        ) from error
+
+    except requests.exceptions.Timeout as error:
+        raise APIError(
+            "The request timed out. Please try again."
+        ) from error
+
+
+def upload_dataset(file):
+    return _request(
+        "POST",
+        "/datasets/upload",
+        files={
+            "file": (
+                file.name,
+                file.getvalue(),
+                "text/csv"
+            )
+        }
+    )
+
+
+def list_datasets(limit=20, offset=0):
+    return _request(
+        "GET",
+        "/datasets",
+        params={
+            "limit": limit,
+            "offset": offset
+        }
+    )
+
+
+
+def get_dataset(dataset_id):
+    return _request(
+        "GET",
+        f"/datasets/{dataset_id}"
+    )
+
+
+
+def get_dataset_schema(dataset_id):
+    return _request(
+        "GET",
+        f"/datasets/{dataset_id}/schema"
+    )
+
+
+def ask_question(dataset_id, question):
+    return _request(
+        "POST",
+        f"/datasets/{dataset_id}/query",
+        json={"question": question}
+    )
+
+
+def get_query_history(dataset_id, limit=20, offset=0):
+    return _request(
+        "GET",
+        f"/datasets/{dataset_id}/queries",
+        params={
+            "limit": limit,
+            "offset": offset
+        }
+    )
+
+
+def get_query_details(query_id):
+    return _request(
+        "GET",
+        f"/queries/{query_id}"
+    )
