@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -39,3 +40,34 @@ class DatasetSchemaResponse(BaseModel):
     table_name: str
     schema: str
     columns: list[DatasetColumnResponse]
+
+
+class DatasetColumnProfile(BaseModel):
+    column_name: str
+    database_column_name: str
+    data_type: str
+    column_type: str
+    missing_count: int
+    missing_percentage: float
+    distinct_count: int
+    statistics: dict[str, Any] | None
+    top_values: list[dict[str, Any]]
+
+
+class DatasetProfileOverview(BaseModel):
+    row_count: int
+    column_count: int
+    duplicate_rows: int
+
+
+class DatasetProfileQuality(BaseModel):
+    missing_values: int
+    completeness_percentage: float
+
+
+class DatasetProfileResponse(BaseModel):
+    dataset_id: int
+    filename: str
+    overview: DatasetProfileOverview
+    data_quality: DatasetProfileQuality
+    columns: list[DatasetColumnProfile]

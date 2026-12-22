@@ -11,7 +11,13 @@ from backend.app.schemas.dataset import (
     DatasetSummary,
     DatasetListResponse,
     DatasetDetail,
-    DatasetSchemaResponse
+    DatasetSchemaResponse,
+    DatasetProfileResponse
+)
+from backend.app.services.dataset_profiling_service import (
+    profile_dataset,
+    DatasetProfileNotFoundError,
+    DatasetProfileError
 )
 from backend.app.services.query_service import (
     get_dataset_schema,
@@ -170,3 +176,30 @@ def retrieve_dataset_schema(
             status_code=409,
             detail=str(error)
         ) from error
+
+
+@router.get(
+    "/{dataset_id}/profile",
+    response_model=DatasetProfileResponse
+)
+def retrieve_dataset_profile(
+    dataset_id: int,
+    db: Session = Depends(get_db)
+):
+    try:
+        return profile_dataset(
+            db=db,
+            dataset_id=dataset_id
+        )
+
+    except DatasetProfileNotFoundError as e:
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        ) from e
+
+    except DatasetProfileError as e:
+        raise HTTPException(
+            status_code=409,
+            detail=str(e)
+        ) from e 
