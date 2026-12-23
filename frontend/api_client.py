@@ -114,3 +114,9 @@ def get_query_details(query_id):
         "GET",
         f"/queries/{query_id}"
     )
+
+def get_dataset_profile(dataset_id):
+    return _request(
+        "GET",
+        f"/datasets/{dataset_id}/profile"
+    )

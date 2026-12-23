@@ -110,6 +110,6 @@ elif page == "Datasets":
 elif page == "Ask InsightAI":
     render_ask_view()
 
-elif page == " Query History":
+elif page == "Query History":
     st.title("Query History")
     st.info("Saved query browsing will be implemented next.")

@@ -4,8 +4,10 @@ from api_client import (
     APIError,
     upload_dataset,
     list_datasets,
-    get_dataset_schema
+    get_dataset_schema,
+    get_dataset_profile
 )
+from frontend.components.profile_view import render_dataset_profile
 
 
 def render_dataset_view():
@@ -144,3 +146,44 @@ def render_dataset_view():
 
         except APIError as e:
             st.error(str(e))
+
+
+    if "dataset_profile" not in st.session_state:
+        st.session_state.dataset_profile = None
+
+    if st.button("View dataset profile", type="primary"):
+        try:
+            with st.spinner("Analyzing your dataset..."):
+                st.session_state.dataset_profile = get_dataset_profile(
+                    selected_id
+                )
+
+            st.success("Dataset profile generated successfully.")
+
+        except APIError as e:
+            st.error(str(e))
+            st.session_state.dataset_profile = None
+
+    # Keep displaying the profile during Streamlit reruns 
+    profile = st.session_state.dataset_profile
+
+    if profile and profile["dataset_id"] == selected_id:
+        st.subheader(f"Profile: {profile['filename']}")
+        render_dataset_profile(profile)
+
+        
+    # if st.button("View dataset profile", type="primary"):
+    #     try:
+    #         with st.spinner("Analyzing your dataset..."):
+    #             profile = get_dataset_profile(selected_id)
+
+    #         st.success("Dataset profile generated successfully.")
+
+    #         st.subheader(
+    #             f"Profile: {profile['filename']}"
+    #         )
+
+    #         render_dataset_profile(profile)
+
+    #     except APIError as e:
+    #         st.error(str(e))
