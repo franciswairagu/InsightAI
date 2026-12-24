@@ -1,0 +1,6 @@
+date,product,quantity,unit_price
+2026-12-01,Laptop,2,80000
+2026-12-02,Mouse,5,1500
+2026-12-03,Keyboard,3,4500
+2026-12-04,Laptop,2,80000
+2026-12-05,Mouse,,1500
