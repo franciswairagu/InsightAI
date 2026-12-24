@@ -71,7 +71,11 @@ class DatasetCorrelation(BaseModel):
     column_2: str
     correlation: float
     sample_size: int
-    
+
+
+class DatasetCorrelationMatrix(BaseModel):
+    columns: list[str]
+    values: list[list[float | None]]
 
 class DatasetProfileResponse(BaseModel):
     dataset_id: int
@@ -81,3 +85,4 @@ class DatasetProfileResponse(BaseModel):
     columns: list[DatasetColumnProfile]
     insights: list[dict[str, Any]] = Field(default_factory=list)
     correlations: list[DatasetCorrelation] = Field(default_factory=list)
+    correlation_matrix: DatasetCorrelationMatrix | None = None

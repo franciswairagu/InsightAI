@@ -49,9 +49,9 @@ def _is_identifier_column(column_name: str) -> bool:
         normalized.lower()
     )
 
-    return any(
-        token in {"id", "identifier", "uuid"}
-        for token in tokens
+    return (
+        any(token in {"id", "identifier", "uuid"} for token in tokens)
+        or column_name.lower().endswith("id")
     )
 
 
@@ -448,6 +448,83 @@ def _calculate_correlation(db, table, numeric_columns):
     return correlations
 
 
+def _calculate_correlation_matrix(db, table, numeric_columns):
+    """
+    Calculates a complete Pearson correlation matrix.
+
+    Unlike _calculate_correlation(), this includes weak
+    correlations so the frontend can display a full heatmap.
+    """
+
+    column_names = [
+        item["column_name"] for item in numeric_columns
+    ]
+
+    size = len(numeric_columns)
+
+    # Initialize an empty square matrix 
+    matrix = [
+        [None for _ in range(size)]
+        for _ in range(size)
+    ]
+
+    # A column is perfectly correlated with itself 
+    for index in range(size):
+        matrix[index][index] = 1.0
+
+    pairs = list(combinations(range(size), 2))
+    batch_size = 300
+
+    for start in range(0, len(pairs), batch_size):
+        batch = pairs[start:start + batch_size]
+        expressions = []
+
+        for index, (left_index, right_index) in enumerate(batch):
+            left = numeric_columns[left_index]
+            right = numeric_columns[right_index]
+
+            left_column = table.c[left["database_column_name"]]
+            right_column = table.c[right["database_column_name"]]
+
+            expressions.extend([
+                func.corr(left_column, right_column).label(
+                    f"correlation_{index}"
+                ),
+                func.count(
+                    case(
+                        (
+                            and_(
+                                left_column.is_not(None),
+                                right_column.is_not(None)
+                            ),
+                            1
+                        )
+                    )
+                ).label(f"sample_size_{index}")
+            ])
+
+        result = db.execute(
+            select(*expressions).select_from(table)
+        ).one()
+
+        for index, (left_index, right_index) in enumerate(batch):
+            coefficient = result._mapping[f"correlation_{index}"]
+            sample_size = result._mapping[f"sample_size_{index}"]
+
+            if coefficient is None or sample_size < 30:
+                continue
+
+            coefficient = round(float(coefficient), 4)
+
+            matrix[left_index][right_index] = coefficient
+            matrix[right_index][left_index] = coefficient
+
+    return {
+        "columns": column_names,
+        "values": matrix
+    }
+
+
 def _generate_correlation_insights(correlations):
     insights = []
 
@@ -713,7 +790,7 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
                 profile["top_values"] = _get_top_values(db, column)
 
             if distinct_count > 1 and not _is_identifier_column(
-                column.name
+                column_metadata.column_name
             ):
                 numeric_columns.append({
                     "column_name": column.name,
@@ -743,6 +820,12 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         column_profiles.append(profile)
 
     correlations = _calculate_correlation(
+        db=db,
+        table=table,
+        numeric_columns=numeric_columns
+    )
+
+    correlation_matrix = _calculate_correlation_matrix(
         db=db,
         table=table,
         numeric_columns=numeric_columns
@@ -785,5 +868,6 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         "data_quality": data_quality,
         "insights": insights,
         "columns": column_profiles,
-        "correlations": correlations
+        "correlations": correlations,
+        "correlation_matrix": correlation_matrix
     }

@@ -202,6 +202,10 @@ def render_dataset_profile(profile: dict):
 
     st.divider()
 
+    render_correlation_heatmap(
+        profile.get("correlation_matrix")
+    )
+
     render_correlations(
         profile.get("correlations", [])
     )
@@ -272,6 +276,76 @@ def render_dataset_profile(profile: dict):
 
     elif selected_column["column_type"] == "categorical":
         st.info("No non-null category values are available to chart.")
+
+
+def render_correlation_heatmap(correlation_matrix):
+    st.subheader("Correlation Heatmap")
+
+    if not correlation_matrix:
+        st.info("No correlation matrix is available.")
+        return
+
+    columns = correlation_matrix["columns"]
+    values = correlation_matrix["values"]
+
+    if not columns or not values:
+        st.info("There is insufficient numeric data for a heatmap.")
+        return
+    
+    import plotly.graph_objects as go
+
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=values,
+            x=columns,
+            y=columns,
+            zmin=-1,
+            zmax=1,
+            zmid=0,
+            colorscale=[
+                [0.0, "#D73027"],
+                [0.5, "#F7F7F7"],
+                [1.0, "#4575B4"]
+            ],
+            colorbar={
+                "title": "Correlation"
+            },
+            hovertemplate=(
+                "%{y} vs %{x}<br>"
+                "Correlation: %{z:.3f}"
+                "<extra></extra>"
+            ),
+            text=[
+                [
+                    f"{value:.2f}" if value is not None else ""
+                    for value in row 
+                ]
+                for row in values
+            ],
+            texttemplate="%{text}",
+            xgap=2,
+            ygap=2
+        )
+    )
+
+    fig.update_layout(
+        title="Pearson Correlation Matrix",
+        height=max(450, len(columns) * 75),
+        xaxis_title="Variables",
+        yaxis_title="Variables",
+        xaxis=dict(side="bottom"),
+        yaxis=dict(autorange="reversed"),
+        margin=dict(l=20, r=20, t=60, b=20)
+    )
+
+    st.plotly_chart(fig, width="stretch")
+
+    st.caption(
+        "Blue indicates positive correlation, red indicates "
+        "negative correlation, and neutral colors indicate "
+        "weak or no linear correlation. Correlation does not "
+        "imply causation."
+    )
 
 
 def render_correlations(correlations):

@@ -62,5 +62,19 @@ try:
             f"{item['correlation']} "
             f"(n={item['sample_size']})"
         )
+
+    print("\n=== CORRELATION MATRIX ===")
+
+    correlation_matrix = result.get("correlation_matrix")
+
+    if correlation_matrix:
+        print("\nColumns:")
+        print(correlation_matrix["columns"])
+
+        print("\nMatrix:")
+        for row in correlation_matrix["values"]:
+            print(row)
+    else:
+        print("No correlation matrix available.")
 finally:
     db.close()
