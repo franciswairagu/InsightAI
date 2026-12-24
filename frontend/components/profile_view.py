@@ -1,10 +1,144 @@
+
+import re
+
 import pandas as pd
 import streamlit as st
 
 
+def _is_identifier_column(column_name: str) -> bool:
+    """Identify columns that represent record identifiers."""
+    normalized = re.sub(
+        r"(?<=[a-z0-9])(?=[A-Z])",
+        "_",
+        column_name
+    )
+
+    tokens = re.findall(r"[a-zA-Z0-9]+", normalized.lower())
+
+    return any(
+        token in {"id", "identifier", "uuid"}
+        for token in tokens
+    )
+
+
+def _render_automatic_charts(columns: list):
+    """Choose and render appropriate charts for dataset columns."""
+
+    chart_data = []
+
+    for column in columns:
+        name = column["column_name"]
+        column_type = column["column_type"]
+        distinct_count = column["distinct_count"]
+
+        # Avoid plotting record identifiers.
+        if _is_identifier_column(name):
+            continue
+
+        # Continuous numeric columns: histogram.
+        if column_type == "numeric" and distinct_count > 10:
+            histogram = column.get("histogram", [])
+
+            if histogram:
+                chart_df = pd.DataFrame([
+                    {
+                        "Range": (
+                            f"{item['bin_start']:g} - "
+                            f"{item['bin_end']:g}"
+                        ),
+                        "Count": item["count"]
+                    }
+                    for item in histogram
+                ])
+
+                chart_data.append({
+                    "title": name,
+                    "description": "Numerical distribution",
+                    "data": chart_df,
+                    "x": "Range",
+                    "y": "Count"
+                })
+
+        # Discrete numeric and categorical columns: frequency chart.
+        elif column_type in {"numeric", "categorical"}:
+            top_values = column.get("top_values", [])
+
+            if top_values:
+                chart_df = pd.DataFrame(top_values)
+
+                chart_data.append({
+                    "title": name,
+                    "description": "Most frequent values",
+                    "data": chart_df,
+                    "x": "value",
+                    "y": "count"
+                })
+
+    if not chart_data:
+        st.info("No suitable columns were found for automatic visualization.")
+        return
+
+    chart_columns = st.columns(2)
+
+    for index, chart in enumerate(chart_data):
+        with chart_columns[index % 2]:
+            st.markdown(f"**{chart['title']}**")
+            st.caption(chart["description"])
+
+            st.bar_chart(
+                chart["data"],
+                x=chart["x"],
+                y=chart["y"],
+                horizontal=True
+            )
+
+
+def render_insights(insights: list):
+    """Display automatically generated dataset insights"""
+
+    st.subheader("What InsightAI discovered")
+
+    if not insights:
+        st.info("No significant patterns were detected.")
+        return
+
+    warning_count = sum(
+        1 for insight in insights
+        if insight["severity"] == "warning"
+    )
+
+    info_count = len(insights) - warning_count
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric("Total insights", len(insights))
+
+    with col2:
+        st.metric("Warnings", warning_count)
+
+    with col3:
+        st.metric("Observations", info_count)
+
+    st.divider()
+
+    for insight in insights:
+        severity = insight["severity"]
+
+        if severity == "warning":
+            st.warning(
+                f"**{insight['title']}**\n\n"
+                f"{insight['description']}"
+            )
+        else:
+            st.info(
+                f"**{insight['title']}**\n\n"
+                f"{insight['description']}"
+            )
+
 def render_dataset_profile(profile: dict):
     """
-    Display dataset quality, column statatistics and frequency charts
+    Display dataset quality, column statistics and visual analytics.
     """
 
     overview = profile["overview"]
@@ -16,13 +150,13 @@ def render_dataset_profile(profile: dict):
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
-        st.metric("Total rows", f"{overview["row_count"]:,}")
+        st.metric("Total rows", f"{overview['row_count']:,}")
 
     with col2:
         st.metric("Total columns", overview["column_count"])
 
     with col3:
-        st.metric("Duplicate rows", f"{overview["duplicate_rows"]:,}")
+        st.metric("Duplicate rows", f"{overview['duplicate_rows']:,}")
 
     with col4:
         st.metric(
@@ -40,7 +174,7 @@ def render_dataset_profile(profile: dict):
 
     st.divider()
 
-    # Column summary 
+    # Column summary
     st.subheader("Column Analysis")
 
     column_summary = [
@@ -62,7 +196,24 @@ def render_dataset_profile(profile: dict):
 
     st.divider()
 
-    # Detailed column inspection 
+    # Automated insights 
+    render_insights(profile.get("insights", []))
+
+    st.divider()
+
+    # Automatic visual analytics
+    st.subheader("Automatic Visual Analytics")
+
+    st.caption(
+        "InsightAI selects visualizations based on each column's "
+        "data type and number of distinct values."
+    )
+
+    _render_automatic_charts(columns)
+
+    st.divider()
+
+    # Detailed column inspection
     st.subheader("Explore a Column")
 
     selected_column_name = st.selectbox(
@@ -77,10 +228,11 @@ def render_dataset_profile(profile: dict):
     )
 
     st.markdown(f"**{selected_column['column_name']}**")
+
     st.caption(
         f"Type: {selected_column['column_type'].capitalize()} | "
         f"Distinct values: {selected_column['distinct_count']:,} | "
-        f"Missing vallues: {selected_column['missing_count']:,}"
+        f"Missing values: {selected_column['missing_count']:,}"
     )
 
     statistics = selected_column["statistics"]

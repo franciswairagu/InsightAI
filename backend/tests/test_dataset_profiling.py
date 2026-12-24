@@ -26,5 +26,17 @@ try:
         print(f"Statistics: {column['statistics']}")
         print(f"Top values: {column['top_values']}")
 
+    print("\nNUMERIC HISTOGRAMS")
+
+    for column in result["columns"]:
+        if column["column_type"] == "numeric":
+            print(f"\n{column['column_name']}")
+            print(column["histogram"])
+
+    print("\nGENERATED INSIGHTS")
+
+    for insight in result["insights"]:
+        print(f"\n[{insight['severity'].upper()}] {insight['title']}")
+        print(insight["description"])
 finally:
     db.close()

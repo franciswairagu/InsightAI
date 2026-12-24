@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DatasetSummary(BaseModel):
@@ -52,6 +52,7 @@ class DatasetColumnProfile(BaseModel):
     distinct_count: int
     statistics: dict[str, Any] | None
     top_values: list[dict[str, Any]]
+    histogram: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DatasetProfileOverview(BaseModel):
@@ -71,3 +72,4 @@ class DatasetProfileResponse(BaseModel):
     overview: DatasetProfileOverview
     data_quality: DatasetProfileQuality
     columns: list[DatasetColumnProfile]
+    insights: list[dict[str, Any]] = Field(default_factory=list)
