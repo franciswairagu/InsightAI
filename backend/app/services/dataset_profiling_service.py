@@ -1,3 +1,5 @@
+import re
+from itertools import combinations
 from decimal import Decimal
 from datetime import date, datetime
 
@@ -14,6 +16,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Boolean,
+    and_,
     case
 )
 from sqlalchemy.orm import Session
@@ -27,6 +30,29 @@ class DatasetProfileNotFoundError(Exception):
 
 class DatasetProfileError(Exception):
     pass
+
+
+def _is_identifier_column(column_name: str) -> bool:
+    """
+    Identify columns that represents reccord identifiers,
+    rather than meaningful numerical measurements
+    """
+
+    normalized = re.sub(
+        r"(?<=[a-z0-9])(?=[A-Z])",
+        "_",
+        column_name
+    )
+
+    tokens = re.findall(
+        r"[a-zA-Z0-9]+",
+        normalized.lower()
+    )
+
+    return any(
+        token in {"id", "identifier", "uuid"}
+        for token in tokens
+    )
 
 
 def _serialize_value(value):
@@ -193,6 +219,89 @@ def _generate_profile_insights(
                 )
             })
 
+        # Potential numerical outliers 
+        if column["column_type"] == "numeric":
+            normalized_name = (
+                name.lower()
+                .replace("-", "_")
+                .replace(" ", "_")
+            )
+
+            is_identifier = (
+                normalized_name == "id"
+                or normalized_name.endswith("_id")
+                or normalized_name.endswith("_identifier")
+            )
+
+            statistics = column.get("statistics") or {}
+
+            if not is_identifier:
+                outlier_count = statistics.get("outlier_count", 0)
+                outlier_percentage = statistics.get(
+                    "outlier_percentage", 0
+                )
+
+                if outlier_count > 0:
+                    insights.append({
+                        "category": "outliers",
+                        "severity": (
+                            "warning" if outlier_percentage >= 5
+                            else "info"
+                        ),
+                        "title": f"Potential outliers in {name}",
+                        "description": (
+                            f"{outlier_count:,} values "
+                            f"({outlier_percentage:.2f}% of non-missing "
+                            f"records) fall outside the 1.5 x IQR "
+                            f"outlier boundaries."
+                        )
+                    })
+
+        # Numerical distribution skewness 
+        if column["column_type"] == "numeric":
+            normalized_name = (
+                name.lower()
+                .replace("-", "_")
+                .replace(" ", "_")
+            )
+
+            is_identifier = (
+                normalized_name == "id"
+                or normalized_name.endswith("_id")
+                or normalized_name.endswith("_identifier")
+            )
+
+            statistics = column.get("statistics") or {}
+            skewness = statistics.get("skewness")
+
+            if not is_identifier and skewness is not None:
+                absolute_skewness = abs(skewness)
+
+                if absolute_skewness >= 1:
+                    strength = "strongly"
+                elif absolute_skewness >= 0.5:
+                    strength = "moderately"
+                else:
+                    strength = "slightly"
+
+                if absolute_skewness >= 0.5:
+                    direction = (
+                        "right (positive)"
+                        if skewness > 0
+                        else "left (negative)"
+                    )
+
+                    insights.append({
+                        "category": "distribution",
+                        "severity": "info",
+                        "title": f"Skewed distribution in {name}",
+                        "description": (
+                            f"{name} is {strength} skewed to the "
+                            f"{direction}. Its skewness value is "
+                            f"{skewness:.4f}."
+                        )
+                    })
+
         # Dominant category detection 
         if (
             column["column_type"] in {"categorical", "numeric"}
@@ -264,6 +373,126 @@ def _generate_profile_insights(
                                 )
                             })
 
+
+    return insights
+
+
+def _calculate_correlation(db, table, numeric_columns):
+    """
+    Calculates notable Pearson correlations between numeric column.
+
+    Uses PostgreSQL corr() so the full dataset does not need
+    to be loaded into python.
+    """
+
+    pairs = list(combinations(numeric_columns, 2))
+    correlations = []
+
+    # Process pairs in batches to avoid excessively large SQL queries 
+    batch_size = 300
+
+    for start in range(0, len(pairs), batch_size):
+        batch = pairs[start:start + batch_size]
+
+        expressions = []
+
+        for index, (left, right) in enumerate(batch):
+            left_column = table.c[left["database_column_name"]]
+            right_column = table.c[right["database_column_name"]]
+
+            expressions.extend([
+                func.corr(left_column, right_column).label(
+                    f"correlation_{index}"
+                ),
+                func.count(
+                    case(
+                        (
+                            and_(
+                                left_column.is_not(None),
+                                right_column.is_not(None)
+                            ),
+                            1
+                        )
+                    )
+                ).label(f"sample_size_{index}")
+            ])
+
+        result = db.execute(
+            select(*expressions).select_from(table)
+        ).one()
+
+        for index, (left, right) in enumerate(batch):
+            coefficient = result._mapping[f"correlation_{index}"]
+            sample_size = result._mapping[f"sample_size_{index}"]
+
+            if coefficient is None or sample_size < 30:
+                continue
+
+            coefficient = float(coefficient)
+
+            if abs(coefficient) < 0.30:
+                continue
+
+            correlations.append({
+                "column_1": left["column_name"],
+                "column_2": right["column_name"],
+                "correlation": round(coefficient, 4),
+                "sample_size": sample_size
+            })
+
+    correlations.sort(
+        key=lambda item: abs(item["correlation"]),
+        reverse=True
+    )
+
+    return correlations
+
+
+def _generate_correlation_insights(correlations):
+    insights = []
+
+    for item in correlations:
+        coefficient = item["correlation"]
+        column_1 = item["column_1"]
+        column_2 = item["column_2"]
+        sample_size = item["sample_size"]
+
+        absolute_r = abs(coefficient)
+
+        if absolute_r >= 0.70:
+            strength = "very strong"
+        elif absolute_r >= 0.50:
+            strength = "strong"
+        else:
+            strength = "moderate"
+
+        if coefficient > 0:
+            direction = "positive"
+            explanation = (
+                f"As {column_1} increases, {column_2} "
+                "tends to increase."
+            )
+        else:
+            direction = "negative"
+            explanation = (
+                f"As {column_1} increases, {column_2} "
+                "tends to decrease."
+            )
+
+        insights.append({
+            "category": "correlation",
+            "severity": "info",
+            "title": (
+                f"{strength.capitalize()} {direction} "
+                f"relationship: {column_1} and {column_2}"
+            ),
+            "description": (
+                f"{explanation} The Pearson correlation is "
+                f"{coefficient:.3f}, basedd on {sample_size} "
+                "paired observations. This indicates association, "
+                "not causation."
+            )
+        })
 
     return insights
 
@@ -340,6 +569,8 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         Numeric,
     )
 
+    numeric_columns = []
+
     for column_metadata in dataset_columns:
         database_name = column_metadata.database_column_name
 
@@ -391,17 +622,82 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
                     func.avg(column).label("mean"),
                     func.min(column).label("min"),
                     func.max(column).label("max"),
+                    func.stddev_pop(column).label("std"),
                     func.percentile_cont(0.5)
                     .within_group(column)
-                    .label("median")
+                    .label("median"),
+                    func.percentile_cont(0.25)
+                    .within_group(column)
+                    .label("q1"),
+                    func.percentile_cont(0.75)
+                    .within_group(column)
+                    .label("q3"),
+                    func.count(column).label("non_missing_count"),
+                    func.avg(func.power(column, 2)).label("second_moment"),
+                    func.avg(func.power(column, 3)).label("third_moment"),
                 )
+                .where(column.is_not(None))
             ).one()
+
+            # Calculate skewness using the first three raw moments 
+            skewness = None
+
+            if statistics.std is not None:
+                mean = float(statistics.mean)
+                std = float(statistics.std)
+
+                if std > 0:
+                    second_moment = float(statistics.second_moment)
+                    third_moment = float(statistics.third_moment)
+
+                    central_third_moment = (
+                        third_moment
+                        - 3 * mean * second_moment
+                        + 2 * mean ** 3
+                    )
+
+                    skewness = round(
+                        central_third_moment / (std ** 3),
+                        4
+                    )
+
+            # Calculate IQR-based outliers 
+            outlier_count = 0
+            outlier_percentage = 0.0
+
+            if statistics.q1 is not None and statistics.q3 is not None:
+                q1 = float(statistics.q1)
+                q3 = float(statistics.q3)
+
+                iqr = q3 - q1
+                lower_bound = q1 - (1.5 * iqr)
+                upper_bound = q3 + (1.5 * iqr)
+
+                outlier_count = db.scalar(
+                    select(func.count(column)).where(
+                        (column < lower_bound) | 
+                        (column > upper_bound)
+                    )
+                ) or 0
+
+                if statistics.non_missing_count > 0:
+                    outlier_percentage = (
+                        outlier_count / statistics.non_missing_count
+                    ) * 100
+
+
 
             profile["statistics"] = {
                 "mean": _serialize_value(statistics.mean),
                 "median": _serialize_value(statistics.median),
                 "min": _serialize_value(statistics.min),
                 "max": _serialize_value(statistics.max),
+                "standard_deviation": _serialize_value(statistics.std),
+                "q1": _serialize_value(statistics.q1),
+                "q3": _serialize_value(statistics.q3),
+                "skewness": skewness,
+                "outlier_count": outlier_count,
+                "outlier_percentage": round(outlier_percentage, 2)        
             }
 
             profile["histogram"] = _get_numeric_histogram(
@@ -415,6 +711,14 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
             # Low-cardinality numeric columns can also be categorical 
             if distinct_count <= 10:
                 profile["top_values"] = _get_top_values(db, column)
+
+            if distinct_count > 1 and not _is_identifier_column(
+                column.name
+            ):
+                numeric_columns.append({
+                    "column_name": column.name,
+                    "database_column_name": database_name
+                })
 
         elif isinstance(column_type, (Date, DateTime)):
             profile["column_type"] = "date"
@@ -437,6 +741,12 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
 
 
         column_profiles.append(profile)
+
+    correlations = _calculate_correlation(
+        db=db,
+        table=table,
+        numeric_columns=numeric_columns
+    )
 
     # Calculate overall data quality 
     total_cells = total_rows * len(dataset_columns)
@@ -463,11 +773,17 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         data_quality=data_quality
     )
 
+    # Add correlation insights 
+    insights.extend(
+        _generate_correlation_insights(correlations)
+    )
+
     return {
         "dataset_id": dataset.dataset_id,
         "filename": dataset.original_filename,
         "overview": overview,
         "data_quality": data_quality,
         "insights": insights,
-        "columns": column_profiles
+        "columns": column_profiles,
+        "correlations": correlations
     }

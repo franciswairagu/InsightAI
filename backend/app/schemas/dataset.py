@@ -66,6 +66,13 @@ class DatasetProfileQuality(BaseModel):
     completeness_percentage: float
 
 
+class DatasetCorrelation(BaseModel):
+    column_1: str
+    column_2: str
+    correlation: float
+    sample_size: int
+    
+
 class DatasetProfileResponse(BaseModel):
     dataset_id: int
     filename: str
@@ -73,3 +80,4 @@ class DatasetProfileResponse(BaseModel):
     data_quality: DatasetProfileQuality
     columns: list[DatasetColumnProfile]
     insights: list[dict[str, Any]] = Field(default_factory=list)
+    correlations: list[DatasetCorrelation] = Field(default_factory=list)

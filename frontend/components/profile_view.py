@@ -2,6 +2,7 @@
 import re
 
 import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 
@@ -201,6 +202,12 @@ def render_dataset_profile(profile: dict):
 
     st.divider()
 
+    render_correlations(
+        profile.get("correlations", [])
+    )
+
+    st.divider()
+
     # Automatic visual analytics
     st.subheader("Automatic Visual Analytics")
 
@@ -265,3 +272,76 @@ def render_dataset_profile(profile: dict):
 
     elif selected_column["column_type"] == "categorical":
         st.info("No non-null category values are available to chart.")
+
+
+def render_correlations(correlations):
+    st.subheader("Correlation Analysis")
+
+    if not correlations:
+        st.info(
+            "No notable correlations were found. "
+            "This can happen when numeric columns have " 
+            "weak linear relationships or insufficient data."
+        )
+        return
+
+    df = pd.DataFrame(correlations)
+
+    df["relationship"] = (
+        df["column_1"] + " ↔ " + df["column_2"]
+    )
+
+    df = df.sort_values(
+        "correlation",
+        key=lambda values: values.abs()
+    )
+
+    fig = px.bar(
+        df,
+        x="correlation",
+        y="relationship",
+        orientation="h",
+        text="correlation",
+        hover_data=["sample_size"],
+        range_x=[-1, 1],
+        title="Pearson correlation coefficients"
+    )
+
+    fig.add_vline(
+        x=0,
+        line_dash="dash",
+        line_color="gray"
+    )
+
+    fig.update_layout(
+        xaxis_title="Correlation coefficient",
+        yaxis_title="Variable pair",
+        height=max(350, len(df) * 45),
+        showlegend=False
+    )
+
+    fig.update_traces(
+        texttemplate="%{text:.3f}",
+        textposition="outside"
+    )
+
+    st.plotly_chart(fig, width="stretch")
+
+    st.caption(
+        "Values closer to +1 indicate positive relationships; "
+        "values closer to -1 indicate negative relationships. "
+        "Correlation does not imply causation."
+    )
+
+    st.dataframe(
+        df[
+            [
+                "column_1",
+                "column_2",
+                "correlation",
+                "sample_size"
+            ]
+        ],
+        width="stretch",
+        hide_index=True
+    )

@@ -38,5 +38,29 @@ try:
     for insight in result["insights"]:
         print(f"\n[{insight['severity'].upper()}] {insight['title']}")
         print(insight["description"])
+
+    print("\nADVANCED STATISTICS")
+
+    for column in result["columns"]:
+        if column["column_type"] == "numeric":
+            stats = column["statistics"]
+
+            print(f"\n{column['column_name']}")
+            print(f"Mean: {stats['mean']}")
+            print(f"Standard deviation: {stats['standard_deviation']}")
+            print(f"Skewness: {stats['skewness']}")
+            print(f"Outliers: {stats['outlier_count']}")
+            print(f"Outlier percentage: {stats['outlier_percentage']}%")
+            print(f"Q1: {stats['q1']}")
+            print(f"Q3: {stats['q3']}")
+
+    print("\n=== CORRELATION ANALYSIS ===")
+
+    for item in result.get("correlations", []):
+        print(
+            f"{item['column_1']} vs {item['column_2']}: "
+            f"{item['correlation']} "
+            f"(n={item['sample_size']})"
+        )
 finally:
     db.close()
