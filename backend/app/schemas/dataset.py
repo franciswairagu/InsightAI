@@ -35,10 +35,12 @@ class DatasetColumnResponse(BaseModel):
 
 
 class DatasetSchemaResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     dataset_id: int
     filename: str
     table_name: str
-    schema: str
+    schema_name: str = Field(alias="schema")
     columns: list[DatasetColumnResponse]
 
 
@@ -77,6 +79,16 @@ class DatasetCorrelationMatrix(BaseModel):
     columns: list[str]
     values: list[list[float | None]]
 
+
+class DatasetQualityRecommendation(BaseModel):
+    category: str
+    priority: str
+    column_name: str | None = None
+    title: str
+    description: str
+    suggested_action: str
+
+
 class DatasetProfileResponse(BaseModel):
     dataset_id: int
     filename: str
@@ -84,5 +96,8 @@ class DatasetProfileResponse(BaseModel):
     data_quality: DatasetProfileQuality
     columns: list[DatasetColumnProfile]
     insights: list[dict[str, Any]] = Field(default_factory=list)
+    recommendations: list[DatasetQualityRecommendation] = Field(
+        default_factory=list
+    )
     correlations: list[DatasetCorrelation] = Field(default_factory=list)
     correlation_matrix: DatasetCorrelationMatrix | None = None

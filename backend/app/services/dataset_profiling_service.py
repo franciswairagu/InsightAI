@@ -377,6 +377,179 @@ def _generate_profile_insights(
     return insights
 
 
+def _generate_quality_recommendations(
+        column_profiles: list,
+        overview: dict,
+        data_quality: dict 
+) -> list:
+    """Generate actionable, rule-based data quality recommendations."""
+
+    recommendations = []
+
+    # Dataset-level duplicate records 
+    duplicate_rows = overview["duplicate_rows"]
+
+    if duplicate_rows > 0:
+        recommendations.append({
+            "category": "duplicates",
+            "priority": "medium",
+            "column_name": None,
+            "title": "Review duplicate records",
+            "description": (
+                f"The dataset contains {duplicate_rows} duplicate rows."
+            ),
+            "suggested_action": (
+                "Investigate whether these records represent genuine "
+                "duplicates before removing them. Check business keys "
+                "and timestapms where available."
+            )
+        })
+
+    # Column-level recommendations 
+    for column in column_profiles:
+        name = column["column_name"]
+        column_type = column["column_type"]
+        missing = column["missing_count"]
+        missing_percentage = column["missing_percentage"]
+        distinct_count = column["distinct_count"]
+        statistics = column.get("statistics") or {}
+
+        normalized_name = (
+            name.lower()
+            .replace("-", "_")
+            .replace(" ", "_")
+        )
+
+        is_identifier = (
+            normalized_name == "id"
+            or normalized_name.endswith("_id")
+            or normalized_name.endswith("_identifier")
+        )
+
+        # Missing values 
+        if missing > 0:
+            if missing_percentage >= 50:
+                recommendations.append({
+                    "category": "missing_values",
+                    "priority": "high",
+                    "column_name": name,
+                    "title": f"Assess usefulness of {name}",
+                    "description": (
+                        f"{missing_percentage:.1f}% of values in "
+                        f"{name} are missing."
+                    ),
+                    "suggested_action": (
+                        "Investigate why values are missing and whether "
+                        "the column is important to your analysis. "
+                        "Avoid automatic imputation at this level "
+                        "of missingness."
+                    )
+                })
+
+            elif column_type == "numeric":
+                skewness = statistics.get("skewness")
+                outlier_percentage = statistics.get(
+                    "outlier_percentage", 0
+                )
+
+                use_median = (
+                    (skewness is not None and abs(skewness) >= 0.5)
+                    or outlier_percentage >= 5
+                )
+
+                method = (
+                    "median imputation may be worth evaluating"
+                    if use_median
+                    else "mean or median imputation may be worth evaluating"
+                )
+
+                recommendations.append({
+                    "category": "missing_values",
+                    "priority": (
+                        "medium" if missing_percentage >= 5
+                        else "low"
+                    ),
+                    "column_name": name,
+                    "title": f"Review missing values in {name}",
+                    "description": (
+                        f"{name} has {missing_percentage:.1f}% missing values."
+                    ),
+                    "suggested_action": (
+                        "Investigate the missingness pattern first. "
+                        f"If imputation is appropriate, {method}. "
+                        "Compare the impact on your analysis."
+                    )
+                })
+
+            else:
+                recommendations.append({
+                    "category": "missing_values",
+                    "priority": (
+                        "medium" if missing_percentage >=5 else "low"
+                    ),
+                    "column_name": name,
+                    "title": f"Review missing values in {name}",
+                    "description": (
+                        f"{name} has {missing_percentage:.1f}% "
+                        "missing values."
+                    ),
+                    "suggested_action": (
+                        "Investigate why values are missing. Depending "
+                        "on the meaning of the column, consider an "
+                        "'Unknown' category or mode imputation."
+                    )
+                })
+
+        # Potential numerical outliers 
+        if column_type == "numeric" and not is_identifier:
+            outlier_count = statistics.get("outlier_count", 0)
+            outlier_percentage = statistics.get("outlier_percentage", 0)
+
+            if outlier_count > 0 and outlier_percentage >= 5:
+                recommendations.append({
+                    "category": "outliers",
+                    "priority": "medium",
+                    "column_name": name,
+                    "title": f"Investigate outliers in {name}",
+                    "description": (
+                        f"{outlier_count:,} values "
+                        f"({outlier_percentage:.2f}%) are outside "
+                        "the 1.5 x IQR boundaries."
+                    ),
+                    "suggested_action": (
+                        "Inspect extreme values to determine whether "
+                        "they are valid observations or data errors. "
+                        "Consider robust statistical methods before "
+                        "deciding whether to transform or remove them."
+                    )
+                })
+
+            # Strongly skewed numerical distributions 
+            if column_type == "numeric" and not is_identifier:
+                skewness = statistics.get("skewness")
+
+                if skewness is not None and abs(skewness) >= 1:
+                    recommendations.append({
+                        "category": "distribution",
+                        "priority": "low",
+                        "column_name": name,
+                        "title": f"Consider robust analysis for {name}",
+                        "description": (
+                            f"{name} has a strongly skewed distribution "
+                            f"skewness: {skewness:.2f}"
+                        ),
+                        "suggested_action": (
+                            "Consider using median and interquartile range "
+                            "instead of relying only on mean and standard "
+                            "deviation. Evaluate transformations if they "
+                            "make sense for the data."
+                        )
+                    })
+
+    return recommendations
+
+
+
 def _calculate_correlation(db, table, numeric_columns):
     """
     Calculates notable Pearson correlations between numeric column.
@@ -747,15 +920,17 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
                 q3 = float(statistics.q3)
 
                 iqr = q3 - q1
-                lower_bound = q1 - (1.5 * iqr)
-                upper_bound = q3 + (1.5 * iqr)
 
-                outlier_count = db.scalar(
-                    select(func.count(column)).where(
-                        (column < lower_bound) | 
-                        (column > upper_bound)
-                    )
-                ) or 0
+                if iqr > 0:
+                    lower_bound = q1 - (1.5 * iqr)
+                    upper_bound = q3 + (1.5 * iqr)
+
+                    outlier_count = db.scalar(
+                        select(func.count(column)).where(
+                            (column < lower_bound) | 
+                            (column > upper_bound)
+                        )
+                    ) or 0
 
                 if statistics.non_missing_count > 0:
                     outlier_percentage = (
@@ -856,6 +1031,12 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         data_quality=data_quality
     )
 
+    recommendations = _generate_quality_recommendations(
+        column_profiles=column_profiles,
+        overview=overview,
+        data_quality=data_quality
+    )
+
     # Add correlation insights 
     insights.extend(
         _generate_correlation_insights(correlations)
@@ -867,6 +1048,7 @@ def profile_dataset(db:Session, dataset_id: int) -> dict:
         "overview": overview,
         "data_quality": data_quality,
         "insights": insights,
+        "recommendations": recommendations,
         "columns": column_profiles,
         "correlations": correlations,
         "correlation_matrix": correlation_matrix
