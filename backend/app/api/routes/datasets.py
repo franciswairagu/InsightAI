@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-MAX_FILE_SIZE = 5 * 1024 * 1024 # 5MB
+MAX_FILE_SIZE = 20 * 1024 * 1024 # 20MB
 
 @router.post("/upload", status_code=201)
 async def upload_dataset(

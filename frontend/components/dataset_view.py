@@ -1,135 +1,131 @@
+
+import pandas as pd
 import streamlit as st
 
-from api_client import (
+from frontend.api_client import (
     APIError,
     upload_dataset,
     list_datasets,
     get_dataset_schema,
     get_dataset_profile,
 )
+
 from frontend.components.profile_view import render_dataset_profile
 
 
-def render_dataset_view():
-    st.title("Datasets")
-    st.caption("Upload, manage and inspect your data.")
-
-    # CSV upload
+def _render_upload():
+    """Render CSV upload and automatic profiling."""
     st.subheader("Upload a dataset")
+    st.caption("Add a CSV file to your InsightAI workspace. Maximum size: 5 MB.")
 
     uploaded_file = st.file_uploader(
         "Choose a CSV file",
         type=["csv"],
-        help="Maximum upload size: 5MB.",
+        help="Only CSV files up to 20 MB are supported.",
+        max_upload_size=20,
+        key="dataset_uploader",
     )
 
-    if uploaded_file is not None:
-        st.caption(
-            f"Selected: {uploaded_file.name} "
-            f"({uploaded_file.size / 1024:.1f} KB)"
-        )
+    if uploaded_file is None:
+        return
 
-        if st.button("Upload dataset", type="primary"):
+    st.caption(
+        f"Selected: {uploaded_file.name} "
+        f"({uploaded_file.size / 1024:.1f} KB)"
+    )
+
+    if st.button(
+        "Upload dataset",
+        type="primary",
+        icon=":material/upload_file:",
+    ):
+        try:
+            with st.spinner("Uploading and storing your dataset..."):
+                response = upload_dataset(uploaded_file)
+
+            dataset = response["dataset"]
+            dataset_id = dataset["dataset_id"]
+
+            st.session_state.selected_dataset_id = dataset_id
+
             try:
-                with st.spinner("Uploading and storing your dataset..."):
-                    response = upload_dataset(uploaded_file)
+                with st.spinner("Generating dataset profile..."):
+                    profile = get_dataset_profile(dataset_id)
 
-                dataset = response["dataset"]
-                dataset_id = dataset["dataset_id"]
-
-                st.success(
-                    f"{dataset['filename']} uploaded successfully!"
-                )
-
-                st.write(
-                    f"**Rows:** {dataset['row_count']} | "
-                    f"**Columns:** {dataset['column_count']} | "
-                    f"**Dataset ID:** {dataset_id}"
-                )
-
-                # Profile generation is independent of upload success.
-                try:
-                    with st.spinner("Generating dataset profile..."):
-                        profile = get_dataset_profile(dataset_id)
-
-                    st.session_state.dataset_profile = profile
-                    st.success("Dataset profile generated successfully!")
-
-                except APIError as error:
-                    st.session_state.dataset_profile = None
-                    st.warning(
-                        "Upload succeeded, but profile generation failed: "
-                        f"{error}"
-                    )
-
-                # Select the newly uploaded dataset after rerun.
-                st.session_state.selected_dataset_id = dataset_id
-
-                st.rerun()
+                st.session_state.dataset_profile = profile
 
             except APIError as error:
-                st.error(str(error))
+                st.session_state.dataset_profile = None
+                st.warning(
+                    "Dataset uploaded, but automatic profiling failed: "
+                    f"{error}"
+                )
 
-    st.divider()
+            st.success(
+                f"{dataset['filename']} uploaded successfully!"
+            )
 
-    # Retrieve datasets
-    st.subheader("Your datasets")
+            st.rerun()
 
-    try:
-        response = list_datasets(limit=100, offset=0)
-        datasets = response.get("datasets", [])
+        except APIError as error:
+            st.error(str(error))
 
-    except APIError as error:
-        st.error(str(error))
-        return
 
-    if not datasets:
-        st.info("No datasets available. Upload a CSV file to get started.")
-        return
+def _render_overview(datasets, total):
+    """Render dataset summary and library."""
+    st.subheader("Workspace overview")
 
-    # Summary metrics
+    total_rows = sum(
+        dataset.get("row_count", 0)
+        for dataset in datasets
+    )
+
+    total_columns = sum(
+        dataset.get("column_count", 0)
+        for dataset in datasets
+    )
+
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        st.metric("Total datasets", response["total"])
+        st.metric("Total datasets", f"{total:,}")
 
     with col2:
-        st.metric(
-            "Total rows",
-            sum(dataset["row_count"] for dataset in datasets),
-        )
+        st.metric("Total records", f"{total_rows:,}")
 
     with col3:
-        st.metric(
-            "Total columns",
-            sum(dataset["column_count"] for dataset in datasets),
-        )
+        st.metric("Total columns", f"{total_columns:,}")
 
     st.divider()
 
-    # Dataset library
     st.subheader("Dataset library")
+    st.caption("Browse the datasets available in your workspace.")
+
+    if not datasets:
+        st.info("No datasets available. Upload a CSV to get started.")
+        return
+
+    dataset_rows = [
+        {
+            "ID": dataset["dataset_id"],
+            "Dataset": dataset["original_filename"],
+            "Records": f'{dataset["row_count"]:,}',
+            "Columns": dataset["column_count"],
+            "Status": dataset["status"].capitalize(),
+            "Uploaded": str(dataset["created_at"])[:16],
+        }
+        for dataset in datasets
+    ]
 
     st.dataframe(
-        [
-            {
-                "ID": dataset["dataset_id"],
-                "Filename": dataset["original_filename"],
-                "Rows": dataset["row_count"],
-                "Columns": dataset["column_count"],
-                "Status": dataset["status"],
-                "Uploaded": dataset["created_at"],
-            }
-            for dataset in datasets
-        ],
+        pd.DataFrame(dataset_rows),
         width="stretch",
         hide_index=True,
     )
 
-    # Dataset inspection
-    st.divider()
-    st.subheader("Inspect a dataset")
 
+def _dataset_selector(datasets, key):
+    """Provide a dataset selector for profile or schema inspection."""
     dataset_options = {
         dataset["dataset_id"]: dataset
         for dataset in datasets
@@ -137,67 +133,166 @@ def render_dataset_view():
 
     selected_ids = list(dataset_options.keys())
 
-    default_index = 0
     previous_selection = st.session_state.get("selected_dataset_id")
 
-    if previous_selection in selected_ids:
-        default_index = selected_ids.index(previous_selection)
+    default_index = (
+        selected_ids.index(previous_selection)
+        if previous_selection in selected_ids
+        else 0
+    )
 
-    selected_id = st.selectbox(
+    return st.selectbox(
         "Select a dataset",
         options=selected_ids,
         index=default_index,
-        key="selected_dataset_id",
+        key=key,
         format_func=lambda dataset_id: (
-            f"{dataset_options[dataset_id]['original_filename']} "
-            f"ID: {dataset_id}"
+            f'{dataset_options[dataset_id]["original_filename"]} '
+            f'(ID: {dataset_id})'
         ),
     )
 
-    # Retrieve dataset schema
-    if st.button("View dataset schema"):
-        try:
-            with st.spinner("Retrieving dataset schema..."):
-                schema_response = get_dataset_schema(selected_id)
 
-            st.success("Dataset schema retrieved.")
+def _render_profiles(datasets):
+    """Render dataset profiling tools."""
+    st.subheader("Data profiles")
+    st.caption(
+        "Understand the quality, structure and statistical properties "
+        "of your uploaded datasets."
+    )
 
-            st.write(
-                f"**Database table:** "
-                f"`{schema_response['schema']}."
-                f"{schema_response['table_name']}`"
-            )
+    if not datasets:
+        st.info("Upload a dataset before viewing its profile.")
+        return
 
-            st.dataframe(
-                schema_response["columns"],
-                width="stretch",
-                hide_index=True,
-            )
+    selected_id = _dataset_selector(
+        datasets,
+        key="profile_dataset_selector",
+    )
 
-        except APIError as error:
-            st.error(str(error))
+    profile = st.session_state.get("dataset_profile")
 
-    # Retrieve dataset profile manually when needed.
-    if "dataset_profile" not in st.session_state:
-        st.session_state.dataset_profile = None
+    if (
+        profile is None
+        or profile.get("dataset_id") != selected_id
+    ):
+        st.info(
+            "No profile is currently loaded for this dataset. "
+            "Generate or retrieve its profile below."
+        )
 
-    if st.button("View dataset profile", type="primary"):
+    if st.button(
+        "Generate / refresh profile",
+        type="primary",
+        icon=":material/analytics:",
+    ):
         try:
             with st.spinner("Analyzing your dataset..."):
-                st.session_state.dataset_profile = get_dataset_profile(
-                    selected_id
-                )
+                profile = get_dataset_profile(selected_id)
 
+            st.session_state.dataset_profile = profile
             st.success("Dataset profile retrieved successfully.")
 
         except APIError as error:
             st.error(str(error))
             st.session_state.dataset_profile = None
+            profile = None
 
-    # Keep the profile visible during Streamlit reruns.
-    profile = st.session_state.dataset_profile
+    # Keep the profile visible across Streamlit reruns.
+    profile = st.session_state.get("dataset_profile")
 
-    if profile and profile["dataset_id"] == selected_id:
+    if profile and profile.get("dataset_id") == selected_id:
         st.divider()
-        st.subheader(f"Profile: {profile['filename']}")
         render_dataset_profile(profile)
+
+
+def _render_schema(datasets):
+    """Render database schema inspection."""
+    st.subheader("Dataset schema")
+    st.caption(
+        "Inspect how InsightAI stores your dataset in PostgreSQL, "
+        "including database column names and inferred data types."
+    )
+
+    if not datasets:
+        st.info("Upload a dataset before inspecting its schema.")
+        return
+
+    selected_id = _dataset_selector(
+        datasets,
+        key="schema_dataset_selector",
+    )
+
+    if st.button(
+        "Retrieve schema",
+        type="primary",
+        icon=":material/table_chart:",
+    ):
+        try:
+            with st.spinner("Retrieving dataset schema..."):
+                schema_response = get_dataset_schema(selected_id)
+
+            st.session_state.dataset_schema = schema_response
+            st.session_state.dataset_schema_id = selected_id
+
+        except APIError as error:
+            st.error(str(error))
+            st.session_state.dataset_schema = None
+            st.session_state.dataset_schema_id = None
+
+    schema_response = st.session_state.get("dataset_schema")
+
+    if (
+        schema_response
+        and st.session_state.get("dataset_schema_id") == selected_id
+    ):
+        st.divider()
+
+        st.success("Dataset schema retrieved.")
+
+        st.markdown(
+            f'**Database table:** '
+            f'`{schema_response["schema"]}.'
+            f'{schema_response["table_name"]}`'
+        )
+
+        st.dataframe(
+            pd.DataFrame(schema_response["columns"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+
+def render_dataset_view():
+    """Render the organized Datasets workspace."""
+    st.title("Datasets")
+    st.caption(
+        "Manage your data, monitor quality and inspect database structures."
+    )
+
+    try:
+        with st.spinner("Loading your datasets..."):
+            response = list_datasets(limit=100, offset=0)
+
+        datasets = response.get("datasets", [])
+        total = response.get("total", 0)
+
+        overview_tab, profiles_tab, schema_tab = st.tabs([
+            "Overview",
+            "Data profiles",
+            "Schema",
+        ])
+
+        with overview_tab:
+            _render_upload()
+            st.divider()
+            _render_overview(datasets, total)
+
+        with profiles_tab:
+            _render_profiles(datasets)
+
+        with schema_tab:
+            _render_schema(datasets)
+
+    except APIError as error:
+        st.error(f"Unable to load datasets: {error}")

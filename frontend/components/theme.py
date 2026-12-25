@@ -25,8 +25,9 @@ def apply_custom_theme():
         }
         [data-testid="stHeader"] { background: transparent; }
         [data-testid="stMainBlockContainer"] {
-            max-width: 1120px;
-            padding: 3.5rem 2rem 4rem;
+            max-width: 1440px;
+            padding: 2.5rem 2.5rem 4rem;
+            width:100%;
         }
 
         /* Type */
@@ -260,6 +261,115 @@ def apply_custom_theme():
                 font-size: 1.45rem;
             }
         }
+
+        /* Hide Streamlit's Deploy button */
+        [data-testid="stAppDeployButton"] {
+            display: none !important;
+        }
+
+
+        /* Dataset workspace tabs */
+        .stApp [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            gap: 1.5rem;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"] {
+            color: var(--muted);
+            font-weight: 600;
+            padding: .8rem .35rem;
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
+            color: var(--pink-dark);
+        }
+
+        .stApp [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background-color: var(--pink);
+        }
+
+        /* Datasets navigation tabs */
+        .stApp [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            display: flex;
+            gap: .5rem;
+            background: #0E1A33;
+            padding: .55rem;
+            border-radius: 12px;
+            border-bottom: none;
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"] {
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            padding: .65rem 1.25rem;
+            color: #FFFFFF !important;
+            font-weight: 600;
+            transition: background .2s ease;
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"] p {
+            color: #FFFFFF !important;
+            font-size: .9rem;
+            font-weight: 600;
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"]:hover {
+            background: rgba(255, 255, 255, .12);
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
+            background: #FF2D8D;
+            color: #FFFFFF !important;
+        }
+
+        .stApp [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] p {
+            color: #FFFFFF !important;
+        }
+
+        /* Remove default Streamlit tab indicator */
+        .stApp [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+            background: transparent;
+        }
+
+        /* Page subtitles */
+        .stApp [data-testid="stCaptionContainer"] p {
+            color: #64718A;
+            font-size: 1rem;
+            line-height: 1.65;
+            font-weight: 400;
+        }
+
+        /* Section descriptions */
+        .stApp .dashboard-section-description {
+            color: #64718A;
+            font-size: .95rem;
+            line-height: 1.55;
+            margin-bottom: 1.15rem;
+        }
+
+        /* Dataset section headings */
+        .stApp [data-testid="stMain"] h2 {
+            font-size: 1.3rem;
+            font-weight: 650;
+            margin-bottom: .45rem;
+        }
+
+        .stApp [data-testid="stMain"] h3 {
+            font-size: 1.12rem;
+            font-weight: 650;
+        }
+
+        /* Dataset upload help and supporting text */
+        .stApp [data-testid="stFileUploader"] section small {
+            font-size: .85rem;
+            color: #64718A;
+        }
+
+        .stApp [data-testid="stMain"] .stMarkdown p {
+            line-height: 1.6;
+        }
+
 
         </style>
         """,
