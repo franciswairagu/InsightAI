@@ -113,6 +113,154 @@ def apply_custom_theme():
         @media (max-width: 768px) {
             [data-testid="stMainBlockContainer"] { padding: 3.5rem 1rem 3rem; }
         }
+
+
+        /* Dashboard welcome section */
+        .st-key-dashboard_hero {
+            background: linear-gradient(115deg, #0E1A33 0%, #192C50 100%);
+            border-radius: 18px;
+            padding: 1.8rem 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 12px 30px rgba(14, 26, 51, .13);
+        }
+
+        .st-key-dashboard_hero .dashboard-eyebrow {
+            color: #FF8DBD;
+            font-size: .7rem;
+            font-weight: 700;
+            letter-spacing: .13em;
+            margin-bottom: .65rem;
+        }
+
+        .st-key-dashboard_hero .dashboard-welcome-title {
+            color: #FFFFFF;
+            font-size: 1.85rem;
+            font-weight: 700;
+            letter-spacing: -.04em;
+            line-height: 1.2;
+            margin-bottom: .55rem;
+        }
+
+        .st-key-dashboard_hero .dashboard-welcome-title span {
+            color: #FF2D8D;
+        }
+
+        .st-key-dashboard_hero .dashboard-welcome-description {
+            color: #C2CCE0;
+            font-size: .9rem;
+            line-height: 1.6;
+            max-width: 540px;
+        }
+
+        /* Dashboard KPI cards */
+        [class*="st-key-dashboard_metric_"] {
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
+            border-radius: 15px;
+            padding: 1.2rem 1.25rem;
+            min-height: 135px;
+            box-shadow: 0 4px 15px rgba(14, 26, 51, .035);
+        }
+
+        .metric-label {
+            color: #69758D;
+            font-size: .68rem;
+            font-weight: 700;
+            letter-spacing: .07em;
+            margin-bottom: .65rem;
+        }
+
+        .metric-value {
+            color: #0E1A33;
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -.04em;
+            line-height: 1.2;
+        }
+
+        .metric-description {
+            color: #8490A5;
+            font-size: .76rem;
+            margin-top: .55rem;
+        }
+
+        /* Dashboard section headings */
+        .dashboard-section-title {
+            color: #16213A;
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -.025em;
+            margin-bottom: .2rem;
+        }
+
+        .dashboard-section-description {
+            color: #748098;
+            font-size: .84rem;
+            margin-bottom: 1rem;
+        }
+
+        .dashboard-section-gap {
+            height: 1.5rem;
+        }
+
+        /* Data quality card */
+        .st-key-dashboard_quality_card {
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
+            border-radius: 15px;
+            padding: 1.4rem;
+            min-height: 190px;
+            box-shadow: 0 4px 15px rgba(14, 26, 51, .035);
+        }
+
+        .quality-score {
+            color: #0E1A33;
+            font-size: 2.4rem;
+            font-weight: 700;
+            letter-spacing: -.05em;
+            margin: .5rem 0 1rem;
+        }
+
+        .st-key-dashboard_quality_card [data-testid="stProgressBar"] > div > div {
+            background-color: #FF2D8D;
+        }
+
+        .st-key-dashboard_quality_table {
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
+            border-radius: 15px;
+            padding: .75rem;
+            min-height: 190px;
+        }
+
+        /* Recent dataset table */
+        .st-key-dashboard_recent_datasets {
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
+            border-radius: 15px;
+            padding: .65rem;
+            box-shadow: 0 4px 15px rgba(14, 26, 51, .035);
+        }
+
+        /* Dashboard expanders */
+        .stApp [data-testid="stExpander"] {
+            margin-bottom: .55rem;
+        }
+
+        @media (max-width: 768px) {
+            .st-key-dashboard_hero {
+                padding: 1.3rem;
+            }
+
+            .st-key-dashboard_hero .dashboard-welcome-title {
+                font-size: 1.45rem;
+            }
+
+            .metric-value {
+                font-size: 1.45rem;
+            }
+        }
+
         </style>
         """,
         unsafe_allow_html=True,
