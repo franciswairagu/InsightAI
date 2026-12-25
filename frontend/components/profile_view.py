@@ -200,6 +200,10 @@ def render_dataset_profile(profile: dict):
     # Automated insights 
     render_insights(profile.get("insights", []))
 
+    render_recommendations(
+        profile.get("recommendations", [])
+    )
+
     st.divider()
 
     render_correlation_heatmap(
@@ -419,3 +423,59 @@ def render_correlations(correlations):
         width="stretch",
         hide_index=True
     )
+
+
+def render_recommendations(recommendations):
+    st.subheader("Data Quality Recommendations")
+
+    if not recommendations:
+        st.success("No data issues requiring recommendations were detected.")
+        return
+
+    st.caption("Practical suggestions to help improve your dataset "
+               "before performing fut=rther analysis.")
+
+    priority_order = {
+        "high": 0,
+        "medium": 1,
+        "low": 2
+    }
+
+    sorted_recommendations = sorted(
+        recommendations,
+        key=lambda item: priority_order.get(
+            item.get("priority", "low").lower(), 3
+        ),
+    )
+
+    for recommendation in sorted_recommendations:
+        priority = recommendation.get("priority", "low").lower()
+        column_name = recommendation.get("column_name")
+
+        priority_colors = {
+            "high": "🔴",
+            "medium": "🟠",
+            "low": "🔵",
+        }
+
+        priority_icon = priority_colors.get(priority, "ℹ️")
+
+        with st.container(border=True):
+            header_col, priority_col = st.columns([4, 1])
+
+            with header_col:
+                title = recommendation.get("title", "Recommendation")
+                st.markdown(f"**{title}**")
+
+                if column_name:
+                    st.caption(f"Column: {column_name}")
+
+            with priority_col:
+                st.markdown(
+                    f"{priority_icon} **{priority.capitalize()}**"
+                )
+
+            st.write(recommendation.get("description", ""))
+
+            st.markdown("**Suggested action**")
+            st.write(recommendation.get("suggested_action", ""))
