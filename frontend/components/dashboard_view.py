@@ -225,4 +225,4 @@ def render_dashboard():
         _render_recent_activity(datasets)
 
     except APIError as e:
-        st.erro(str(e))
+        st.error(str(e))
