@@ -1,4 +1,4 @@
-
+import logging
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -8,6 +8,7 @@ from backend.app.database.connection import engine
 class QueryExecutionError(Exception):
     """Raised when a validated SQL query cannot be executed."""
 
+logger = logging.getLogger(__name__)
 
 QUERY_TIMEOUT_MS = 5000
 
@@ -54,6 +55,7 @@ def execute_sql(sql: str) -> dict:
                 }
 
     except SQLAlchemyError as error:
+        logger.exception("SQL query execution failed")
         # Keep database internals out of API responses.
         raise QueryExecutionError(
             "The database could not execute this query. "
