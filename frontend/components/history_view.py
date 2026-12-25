@@ -7,6 +7,7 @@ from frontend.api_client import (
     get_query_history,
     get_query_details
 )
+from frontend.components.ask_view import render_visualization
 
 
 def render_history_view():
@@ -116,15 +117,21 @@ def render_history_view():
                         else:
                             st.info("The query returned no records.")
 
-                        visualization = details.get(
-                            "visualization", {}
-                        )
+                        visualization = details.get("visualization")
 
-                        st.write("**Visualization metadata**")
-                        st.json(visualization)
+                        st.divider()
+                        st.subheader("Query Visualization")
+
+                        if visualization and visualization.get("chart_type"):
+                            render_visualization({
+                                "visualization": visualization,
+                                "results": results
+                            })
+                        else:
+                            st.info("No visualization was generated for this query.")
 
                     except APIError as e:
-                        st.erro(str(e))
+                        st.error(str(e))
 
     except APIError as e:
         st.error(str(e))
