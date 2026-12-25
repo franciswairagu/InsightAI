@@ -1,3 +1,4 @@
+
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -5,7 +6,7 @@ from backend.app.database.connection import engine
 
 
 class QueryExecutionError(Exception):
-    pass
+    """Raised when a validated SQL query cannot be executed."""
 
 
 QUERY_TIMEOUT_MS = 5000
@@ -13,32 +14,34 @@ QUERY_TIMEOUT_MS = 5000
 
 def execute_sql(sql: str) -> dict:
     """
-    Execute validated SQL in a  read-only PostgreSQL transaction"""
+    Execute validated SQL in a read-only PostgreSQL transaction.
+    """
 
     if not sql or not sql.strip():
-        raise Queryexecutionerror(
-            "SQL query cannot be empty."
-        )
+        raise QueryExecutionError("SQL query cannot be empty.")
 
     try:
         with engine.connect() as connection:
             with connection.begin():
 
-                # Make the transaction read-only 
+                # Enforce read-only access for this transaction.
                 connection.exec_driver_sql(
                     "SET TRANSACTION READ ONLY"
                 )
 
-                # Prevent queries from running indefinitely 
-                connection.exec_driver_sql(
-                    f"SET LOCAL statement_timeout = '{QUERY_TIMEOUT_MS}ms'"
+                # Limit execution time to prevent expensive queries.
+                connection.execute(
+                    text(
+                        "SELECT set_config("
+                        "'statement_timeout', :timeout, true"
+                        ")"
+                    ),
+                    {"timeout": f"{QUERY_TIMEOUT_MS}ms"}
                 )
 
-                # Execute th validated query 
                 result = connection.execute(text(sql))
 
                 columns = list(result.keys())
-
                 rows = [
                     dict(row)
                     for row in result.mappings().all()
@@ -51,7 +54,8 @@ def execute_sql(sql: str) -> dict:
                 }
 
     except SQLAlchemyError as error:
-        raise Queryexecutionerror(
-            "PostgreSQL could not execute the query."
+        # Keep database internals out of API responses.
+        raise QueryExecutionError(
+            "The database could not execute this query. "
+            "Try simplifying your question."
         ) from error
-    

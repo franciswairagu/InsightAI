@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,8 @@ from backend.app.schemas.query import (
 )
 from backend.app.services.query_engine import (
     prepare_query,
-    UnanswerableQuestionError
+    UnanswerableQuestionError,
+    QueryHistorySaveError
 )
 from backend.app.services.query_service import (
     DatasetNotFoundError,
@@ -23,6 +25,15 @@ from backend.app.services.query_history_service import (
 from backend.app.services.sql_validator import SQLValidationError
 from backend.app.services.query_executor import QueryExecutionError
 from backend.app.database.dataset_models import Dataset
+
+from backend.app.services.llm_providers.gemini import (
+    LLMConfigurationError,
+    SQLGenerationError,
+    AnswerGenerationError,
+)
+
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/datasets",
@@ -76,6 +87,37 @@ def ask_dataset(
             status_code=500,
             detail="The generated query could not be executed"
         ) from error
+
+    except LLMConfigurationError as e:
+        logger.exception("LLM configuration failure")
+        raise HTTPException(
+            status_code=503,
+            detail="The AI service is not currently configured"
+        ) from e
+
+    except (SQLGenerationError, AnswerGenerationError) as e:
+        logger.exception("LLM request failed")
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service could not process this question. Please try again."
+        ) from e
+
+    except QueryHistorySaveError as e:
+        logger.exception("Query history persistence failed")
+        raise HTTPException(
+            status_code=500,
+            detail="The query was proceeded, but its history could not be saved."
+        ) from e
+
+    except Exception as e:
+        logger.exception(
+            "Unexpexted query pipeline failure for dataset %s",
+            dataset_id
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected error occurred while processing your question."
+        ) from e
 
 
 @history_router.get(
