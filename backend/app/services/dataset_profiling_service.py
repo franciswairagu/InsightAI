@@ -100,6 +100,11 @@ def _get_numeric_histogram(
     """
     Calculate equal-width numeric histogram bins in PostgreSQL
     """
+
+    # No valid numeric observations
+    if min_value is None or max_value is None:
+        return []
+    
     if min_value == max_value:
         count = db.scalar(
             select(func.count(column))
@@ -220,61 +225,46 @@ def _generate_profile_insights(
             })
 
         # Potential numerical outliers 
-        if column["column_type"] == "numeric":
-            normalized_name = (
-                name.lower()
-                .replace("-", "_")
-                .replace(" ", "_")
-            )
+        is_identifier = _is_identifier_column(name)
+        distinct_count = column["distinct_count"]
 
-            is_identifier = (
-                normalized_name == "id"
-                or normalized_name.endswith("_id")
-                or normalized_name.endswith("_identifier")
-            )
-
+        if (
+            not is_identifier
+            and column["column_type"] == "numeric"
+            and distinct_count > 3
+        ):
             statistics = column.get("statistics") or {}
+            outlier_count = statistics.get("outlier_count", 0)
+            outlier_percentage = statistics.get("outlier_percentage", 0)
 
-            if not is_identifier:
-                outlier_count = statistics.get("outlier_count", 0)
-                outlier_percentage = statistics.get(
-                    "outlier_percentage", 0
-                )
-
-                if outlier_count > 0:
-                    insights.append({
-                        "category": "outliers",
-                        "severity": (
-                            "warning" if outlier_percentage >= 5
-                            else "info"
-                        ),
-                        "title": f"Potential outliers in {name}",
-                        "description": (
-                            f"{outlier_count:,} values "
-                            f"({outlier_percentage:.2f}% of non-missing "
-                            f"records) fall outside the 1.5 x IQR "
-                            f"outlier boundaries."
-                        )
-                    })
+            if outlier_count > 0:
+                insights.append({
+                    "category": "outliers",
+                    "severity": (
+                        "warning" if outlier_percentage >= 5 else "info"
+                    ),
+                    "title": f"Potential outliers in {name}",
+                    "description": (
+                        f"{outlier_count:,} values "
+                        f"({outlier_percentage:.2f}% of non-missing "
+                        "records) fall outside the 1.5 x IQR "
+                        "outlier boundaries."
+                    )
+                })
 
         # Numerical distribution skewness 
         if column["column_type"] == "numeric":
-            normalized_name = (
-                name.lower()
-                .replace("-", "_")
-                .replace(" ", "_")
-            )
 
-            is_identifier = (
-                normalized_name == "id"
-                or normalized_name.endswith("_id")
-                or normalized_name.endswith("_identifier")
-            )
+            is_identifier = _is_identifier_column(name)
 
             statistics = column.get("statistics") or {}
             skewness = statistics.get("skewness")
 
-            if not is_identifier and skewness is not None:
+            if (
+                not is_identifier 
+                and distinct_count > 3
+                and skewness is not None
+            ):
                 absolute_skewness = abs(skewness)
 
                 if absolute_skewness >= 1:
@@ -336,13 +326,7 @@ def _generate_profile_insights(
             column["column_type"] == "numeric"
             and column["distinct_count"] > 10
         ):
-            normalized_name = name.lower().replace("-", "_").replace(" ", "_")
-
-            is_identifier = (
-                normalized_name == "id"
-                or normalized_name.endswith("_id")
-                or normalized_name.endswith("_identifier")
-            )
+            is_identifier = _is_identifier_column(name)
 
             if not is_identifier:
                 histogram = column.get("histogram", [])
@@ -414,17 +398,7 @@ def _generate_quality_recommendations(
         distinct_count = column["distinct_count"]
         statistics = column.get("statistics") or {}
 
-        normalized_name = (
-            name.lower()
-            .replace("-", "_")
-            .replace(" ", "_")
-        )
-
-        is_identifier = (
-            normalized_name == "id"
-            or normalized_name.endswith("_id")
-            or normalized_name.endswith("_identifier")
-        )
+        is_identifier = _is_identifier_column(name)
 
         # Missing values 
         if missing > 0:
@@ -501,7 +475,11 @@ def _generate_quality_recommendations(
                 })
 
         # Potential numerical outliers 
-        if column_type == "numeric" and not is_identifier:
+        if (
+            column_type == "numeric"
+            and not is_identifier
+            and distinct_count > 3
+            ):
             outlier_count = statistics.get("outlier_count", 0)
             outlier_percentage = statistics.get("outlier_percentage", 0)
 
@@ -525,26 +503,25 @@ def _generate_quality_recommendations(
                 })
 
             # Strongly skewed numerical distributions 
-            if column_type == "numeric" and not is_identifier:
-                skewness = statistics.get("skewness")
+            skewness = statistics.get("skewness")
 
-                if skewness is not None and abs(skewness) >= 1:
-                    recommendations.append({
-                        "category": "distribution",
-                        "priority": "low",
-                        "column_name": name,
-                        "title": f"Consider robust analysis for {name}",
-                        "description": (
-                            f"{name} has a strongly skewed distribution "
-                            f"skewness: {skewness:.2f}"
-                        ),
-                        "suggested_action": (
-                            "Consider using median and interquartile range "
-                            "instead of relying only on mean and standard "
-                            "deviation. Evaluate transformations if they "
-                            "make sense for the data."
-                        )
-                    })
+            if skewness is not None and abs(skewness) >= 1:
+                recommendations.append({
+                    "category": "distribution",
+                    "priority": "low",
+                    "column_name": name,
+                    "title": f"Consider robust analysis for {name}",
+                    "description": (
+                        f"{name} has a strongly skewed distribution "
+                        f"skewness: {skewness:.2f}"
+                    ),
+                    "suggested_action": (
+                        "Consider using median and interquartile range "
+                        "instead of relying only on mean and standard "
+                        "deviation. Evaluate transformations if they "
+                        "make sense for the data."
+                    )
+                })
 
     return recommendations
 

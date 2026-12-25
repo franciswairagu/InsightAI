@@ -42,7 +42,7 @@ def test_numeric_missing_values_recommend_median_when_skewed():
             "missing_percentage": 19.9,
             "distinct_count": 88,
             "statistics": {
-                "skewness": 0.3883,
+                "skewness": 0.8,
                 "outlier_percentage": 1.54,
             },
         }
@@ -138,6 +138,84 @@ def test_no_quality_issues_generate_no_recommendations():
 
     recommendations = _generate_quality_recommendations(
         columns, overview, data_quality
+    )
+
+    assert recommendations == []
+
+def test_numeric_missing_values_allow_mean_or_median_when_not_skewed():
+    columns = [
+        {
+            "column_name": "Age",
+            "column_type": "numeric",
+            "missing_count": 10,
+            "missing_percentage": 10.0,
+            "distinct_count": 50,
+            "statistics": {
+                "skewness": 0.2,
+                "outlier_percentage": 1.0,
+            },
+        }
+    ]
+
+    recommendations = _generate_quality_recommendations(
+        columns,
+        {"row_count": 100, "duplicate_rows": 0},
+        {"completeness_percentage": 90.0},
+    )
+
+    age_recommendation = next(
+        item for item in recommendations
+        if item["column_name"] == "Age"
+    )
+
+    assert "mean or median imputation" in age_recommendation["suggested_action"]
+
+
+def test_low_cardinality_numeric_column_does_not_generate_outlier_recommendation():
+    columns = [
+        {
+            "column_name": "Survived",
+            "column_type": "numeric",
+            "missing_count": 0,
+            "missing_percentage": 0,
+            "distinct_count": 2,
+            "statistics": {
+                "skewness": 1.5,
+                "outlier_count": 20,
+                "outlier_percentage": 10.0,
+            },
+        }
+    ]
+
+    recommendations = _generate_quality_recommendations(
+        columns,
+        {"row_count": 100, "duplicate_rows": 0},
+        {"completeness_percentage": 100.0},
+    )
+
+    assert recommendations == []
+
+
+def test_identifier_column_does_not_generate_outlier_recommendation():
+    columns = [
+        {
+            "column_name": "PassengerId",
+            "column_type": "numeric",
+            "missing_count": 0,
+            "missing_percentage": 0,
+            "distinct_count": 100,
+            "statistics": {
+                "skewness": 2.0,
+                "outlier_count": 10,
+                "outlier_percentage": 10.0,
+            },
+        }
+    ]
+
+    recommendations = _generate_quality_recommendations(
+        columns,
+        {"row_count": 100, "duplicate_rows": 0},
+        {"completeness_percentage": 100.0},
     )
 
     assert recommendations == []
