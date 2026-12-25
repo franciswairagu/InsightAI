@@ -2,7 +2,7 @@ from backend.app.services.analytics_service import analyze_results
 
 def test_analyze_results():
     results = {
-        "column": ["product_name", "record_count"],
+        "columns": ["product_name", "record_count"],
         "rows": [
             {"product_name": "keyboard", "record_count": 1},
             {"product_name": "Mouse", "record_count": 1},
@@ -11,7 +11,10 @@ def test_analyze_results():
         "row_count": 3
     }
 
-    analysis = analyze_results(results)
+    analysis = analyze_results(
+        results,
+        question="Show the distribution of records by product"
+    )
 
     print("\nANALYTICS RESULTS")
     print(analysis)

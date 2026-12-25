@@ -1,9 +1,11 @@
+import pytest
 from backend.app.database.session import SessionLocal
 from backend.app.database.dataset_models import Dataset
 from backend.app.services.query_service import get_dataset_schema
 from backend.app.services.llm_service import generate_sql
 
 
+@pytest.mark.integration
 def test_sql_generation():
     db = SessionLocal()
 
@@ -28,6 +30,3 @@ def test_sql_generation():
 
     finally:
         db.close()
-
-if __name__ == "__main__":
-    test_sql_generation()
