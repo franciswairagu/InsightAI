@@ -27,7 +27,7 @@ from backend.app.services.query_service import (
 from backend.app.database.dependancies import get_db
 from backend.app.services.dataset_service import (
     CSVValidationError,
-    load_csv,
+    load_dataset,
     inspect_dataframe,
     store_dataset
 )
@@ -46,10 +46,14 @@ async def upload_dataset(
     db: Session = Depends(get_db)
 ):
     filename = file.filename or ""
-    if not filename.lower().endswith(".csv"):
+    allowed_extensions = {".csv", ".xlsx", ".xls"}
+
+    extension = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+
+    if extension not in allowed_extensions:
         raise HTTPException(
             status_code=400,
-            detail="Only CSV files are allowed.$28$"
+            detail="Unsupported file format. Upload CSV, XLSX, or XLS"
         )
 
     try:
@@ -59,11 +63,11 @@ async def upload_dataset(
         if len(file_content) > MAX_FILE_SIZE:
             raise HTTPException(
                 status_code=413,
-                detail="File exceeds the 5 MB upload limit.$08$"
+                detail="File exceeds the 20 MB upload limit.$08$"
             )
 
         # Load and inspect CSV 
-        df = load_csv(file_content)
+        df = load_dataset(file_content, filename)
         report = inspect_dataframe(df)
 
         # Store metadata, table and records 

@@ -1,4 +1,5 @@
 import re
+import zipfile
 from io import BytesIO
 from uuid import uuid4
 from sqlalchemy.orm import Session
@@ -260,6 +261,72 @@ def load_csv(file_content: bytes) -> pd.DataFrame:
         )
 
     return df
+
+
+def load_excel(file_content: bytes, extension: str) -> pd.DataFrame:
+    """Load the first worksheet from an Excel workbook"""
+
+    engine_by_extension = {
+        ".xlsx": "openpyxl",
+        ".xls": "xlrd",
+    }
+
+    engine = engine_by_extension.get(extension.lower())
+
+    if engine is None:
+        raise CSVValidationError(
+            "Unsupported Excel format. Use .xlsx or .xls."
+        )
+
+    try:
+        df = pd.read_excel(
+            BytesIO(file_content),
+            engine=engine,
+            sheet_name=0, 
+        )
+
+    except ImportError:
+        raise CSVValidationError(
+            f"The required Excel reader '{engine}' is not installed."
+        )
+
+    except (ValueError, OSError, zipfile.BadZipFile):
+        raise CSVValidationError(
+            "The Excel file is invalid, corrupted, or cannot be read."
+        )
+
+    except Exception as error:
+        raise CSVValidationError(
+            f"Unable to read the Excel workbook: {type(error).__name__}."
+        )
+
+    if df.empty:
+        raise CSVValidationError(
+            "The Excel worksheet contains no data rows."
+        )
+
+    if len(df.columns) == 0:
+        raise CSVValidationError(
+            "The Excel worksheet has no columns."
+        )
+
+    return df
+
+
+def load_dataset(file_content: bytes, filename: str) -> pd.DataFrame:
+    """Load a supported CSV or Excel file into a Dataframe"""
+
+    extension = filename.lower().rsplit(".", 1)[-1]
+
+    if extension == "csv":
+        return load_csv(file_content)
+
+    if extension in {"xlsx", "xls"}:
+        return load_excel(file_content, f".{extension}")
+
+    raise CSVValidationError(
+        "Unsupported file format. Upload CSV, XLSX, or XLS."
+    )
 
 
 def inspect_dataframe(df: pd.DataFrame) -> dict:

@@ -16,12 +16,12 @@ from frontend.components.profile_view import render_dataset_profile
 def _render_upload():
     """Render CSV upload and automatic profiling."""
     st.subheader("Upload a dataset")
-    st.caption("Add a CSV file to your InsightAI workspace. Maximum size: 5 MB.")
+    st.caption("Add CSV or Excel files to your InsightAI workspace. Maximum size: 20 MB.")
 
     uploaded_file = st.file_uploader(
         "Choose a CSV file",
-        type=["csv"],
-        help="Only CSV files up to 20 MB are supported.",
+        type=["csv", "xlsx", "xls"],
+        help="Supported formats: CSV, XLSX and XLS. Maximum size: 20MB.",
         max_upload_size=20,
         key="dataset_uploader",
     )
@@ -102,7 +102,7 @@ def _render_overview(datasets, total):
     st.caption("Browse the datasets available in your workspace.")
 
     if not datasets:
-        st.info("No datasets available. Upload a CSV to get started.")
+        st.info("No datasets available. Upload a CSV or Excel workbook to get started.")
         return
 
     dataset_rows = [
