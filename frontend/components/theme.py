@@ -8,14 +8,14 @@ def apply_custom_theme():
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
         :root {
-            --navy: #131D33;
+            --navy: #0E1A33;
             --pink: #FF2D8D;
             --pink-dark: #D91A73;
-            --ink: #E8ECF5;
-            --muted: #9AA6BF;
-            --line: #26334F;
-            --canvas: #0B1222;
-            --card: #131D33;
+            --ink: #16213A;
+            --muted: #5F6B85;
+            --line: #E4E8F0;
+            --canvas: #F7F8FB;
+            --card: #FFFFFF;
         }
 
         .stApp { background: var(--canvas); }
@@ -41,8 +41,7 @@ def apply_custom_theme():
 
         /* Top bar: brand and navigation in one card */
         .st-key-topbar {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: var(--navy);
             border-radius: 16px;
             padding: .8rem 1.1rem;
             margin-bottom: 1.75rem;
@@ -51,36 +50,28 @@ def apply_custom_theme():
         .stApp .brand { color: #fff; font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
         .brand span { color: var(--pink); }
 
+        .st-key-topbar .stButton > button {
+            background: transparent;
+            border: 0;
+            border-radius: 9px;
+            min-height: 2.4rem;
+            white-space: nowrap;
+        }
+        .st-key-topbar .stButton > button p,
+        .st-key-topbar .stButton > button span { color: #AEB9D0; font-size: .875rem; font-weight: 500; }
+        .st-key-topbar .stButton > button:hover { background: rgba(255,255,255,.07); }
+        .st-key-topbar .stButton > button:hover p,
+        .st-key-topbar .stButton > button:hover span { color: #fff; }
+        .st-key-topbar .stButton > button[kind="primary"] {
+            background: rgba(255,255,255,.11);
+            box-shadow: inset 0 -2px 0 var(--pink);
+        }
+        .st-key-topbar .stButton > button[kind="primary"] p { color: #fff; }
+        .st-key-topbar .stButton > button[kind="primary"] span { color: var(--pink); }
+
         .st-key-topbar [data-testid="stMarkdownContainer"]:has(.brand) { margin: 0; }
         .stApp .brand { line-height: 2.4rem; }
         [data-testid="stCaptionContainer"] { opacity: 1; }
-
-        /* shadcn components: replace their grey palette with ours */
-        [data-testid^="stBidi"], [data-testid^="stBidi"] * {
-            --background: #0B1222 !important;
-            --card: #131D33 !important;
-            --muted: #0B1222 !important;
-            --muted-foreground: #9AA6BF !important;
-            --border: #26334F !important;
-            --input: #26334F !important;
-            --primary: #D91A73 !important;
-            --primary-foreground: #FFFFFF !important;
-        }
-
-        /* Larger logo and navigation */
-        .stApp .st-key-topbar .brand { font-size: 2rem; line-height: 3.2rem; }
-        .st-key-topbar [data-testid="stBidiComponentIsolated"] { zoom: 1.1; }
-        .st-key-nav [data-testid="stBidiComponentIsolated"] {
-            filter: drop-shadow(0 0 6px rgba(255,45,141,.65));
-            transition: filter .2s;
-        }
-        .st-key-nav [data-testid="stBidiComponentIsolated"]:hover {
-            filter: drop-shadow(0 0 11px rgba(255,45,141,.95));
-        }
-
-        @media (max-width: 768px) {
-            .st-key-topbar [data-testid="stBidiComponentIsolated"] { zoom: .9; }
-        }
 
         /* Page buttons */
         .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {
@@ -88,9 +79,10 @@ def apply_custom_theme():
             min-height: 2.75rem;
             transition: background .15s, border-color .15s;
         }
-        [data-testid="stMain"] button[kind^="primary"] { background: var(--pink-dark); border-color: var(--pink); }
+        [data-testid="stMain"] button[kind^="primary"] { background: var(--pink-dark); border-color: var(--pink-dark); }
         [data-testid="stMain"] button[kind^="primary"]:hover { background: #B9145F; border-color: #B9145F; }
         [data-testid="stMain"] button[kind^="primary"] p { color: #fff; font-weight: 600; }
+        .st-key-topbar button[kind="primary"] { background: rgba(255,255,255,.11) !important; }
 
         /* Cards */
         [data-testid="stForm"], [data-testid="stMetric"], [data-testid="stExpander"] details {
@@ -163,8 +155,8 @@ def apply_custom_theme():
 
         /* Dashboard KPI cards */
         [class*="st-key-dashboard_metric_"] {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
             border-radius: 15px;
             padding: 1.2rem 1.25rem;
             min-height: 135px;
@@ -172,7 +164,7 @@ def apply_custom_theme():
         }
 
         .metric-label {
-            color: var(--muted);
+            color: #69758D;
             font-size: .68rem;
             font-weight: 700;
             letter-spacing: .07em;
@@ -180,7 +172,7 @@ def apply_custom_theme():
         }
 
         .metric-value {
-            color: var(--ink);
+            color: #0E1A33;
             font-size: 1.8rem;
             font-weight: 700;
             letter-spacing: -.04em;
@@ -188,14 +180,14 @@ def apply_custom_theme():
         }
 
         .metric-description {
-            color: var(--muted);
+            color: #8490A5;
             font-size: .76rem;
             margin-top: .55rem;
         }
 
         /* Dashboard section headings */
         .dashboard-section-title {
-            color: var(--ink);
+            color: #16213A;
             font-size: 1.2rem;
             font-weight: 700;
             letter-spacing: -.025em;
@@ -203,7 +195,7 @@ def apply_custom_theme():
         }
 
         .dashboard-section-description {
-            color: var(--muted);
+            color: #748098;
             font-size: .84rem;
             margin-bottom: 1rem;
         }
@@ -214,8 +206,8 @@ def apply_custom_theme():
 
         /* Data quality card */
         .st-key-dashboard_quality_card {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
             border-radius: 15px;
             padding: 1.4rem;
             min-height: 190px;
@@ -223,7 +215,7 @@ def apply_custom_theme():
         }
 
         .quality-score {
-            color: var(--ink);
+            color: #0E1A33;
             font-size: 2.4rem;
             font-weight: 700;
             letter-spacing: -.05em;
@@ -235,8 +227,8 @@ def apply_custom_theme():
         }
 
         .st-key-dashboard_quality_table {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
             border-radius: 15px;
             padding: .75rem;
             min-height: 190px;
@@ -244,8 +236,8 @@ def apply_custom_theme():
 
         /* Recent dataset table */
         .st-key-dashboard_recent_datasets {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: #FFFFFF;
+            border: 1px solid #E4E8F0;
             border-radius: 15px;
             padding: .65rem;
             box-shadow: 0 4px 15px rgba(14, 26, 51, .035);
@@ -289,7 +281,7 @@ def apply_custom_theme():
         }
 
         .stApp [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
-            color: var(--pink);
+            color: var(--pink-dark);
         }
 
         .stApp [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
@@ -300,7 +292,7 @@ def apply_custom_theme():
         .stApp [data-testid="stTabs"] [data-baseweb="tab-list"] {
             display: flex;
             gap: .5rem;
-            background: var(--card);
+            background: #0E1A33;
             padding: .55rem;
             border-radius: 12px;
             border-bottom: none;
@@ -342,7 +334,7 @@ def apply_custom_theme():
 
         /* Page subtitles */
         .stApp [data-testid="stCaptionContainer"] p {
-            color: var(--muted);
+            color: #64718A;
             font-size: 1rem;
             line-height: 1.65;
             font-weight: 400;
@@ -350,7 +342,7 @@ def apply_custom_theme():
 
         /* Section descriptions */
         .stApp .dashboard-section-description {
-            color: var(--muted);
+            color: #64718A;
             font-size: .95rem;
             line-height: 1.55;
             margin-bottom: 1.15rem;
@@ -371,7 +363,7 @@ def apply_custom_theme():
         /* Dataset upload help and supporting text */
         .stApp [data-testid="stFileUploader"] section small {
             font-size: .85rem;
-            color: var(--muted);
+            color: #64718A;
         }
 
         .stApp [data-testid="stMain"] .stMarkdown p {
