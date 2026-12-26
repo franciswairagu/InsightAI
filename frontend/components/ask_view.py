@@ -184,7 +184,8 @@ def render_ask_view():
 
     if not datasets:
         st.info("No datasets available. Upload a CSV before asking questions.")
-
+        return
+    
     # Build dataset selection 
     dataset_options = {}
 
@@ -226,7 +227,7 @@ def render_ask_view():
 
     if submitted:
         if not question.strip():
-            st.warning("Please enter a queestion.")
+            st.warning("Please enter a question.")
             return
 
         with st.spinner("Analyzing your data..."):
