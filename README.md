@@ -396,10 +396,4 @@ Contributions, suggestions, and feedback are welcome.
 
 ---
 
-## License
-
-Add your preferred open-source license here before public distribution.
-
----
-
 **InsightAI — Turn your data into decisions.**
