@@ -1,14 +1,18 @@
+
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import streamlit as st
+import streamlit_shadcn_ui as ui
 
 from frontend.components.theme import apply_custom_theme
 from frontend.components.dataset_view import render_dataset_view
 from frontend.components.ask_view import render_ask_view
 from frontend.components.dashboard_view import render_dashboard
 from frontend.components.history_view import render_history_view
+from frontend.components.landing_view import render_landing_page
 
 
 st.set_page_config(
@@ -21,43 +25,57 @@ st.set_page_config(
 apply_custom_theme()
 
 
-pages = [
-    ("Dashboard", ":material/dashboard:"),
-    ("Datasets", ":material/database:"),
-    ("Ask InsightAI", ":material/auto_awesome:"),
-    ("Query History", ":material/history:"),
-]
+pages = ["Dashboard", "Datasets", "Ask InsightAI", "Query History"]
 
+# Landing page is the default entry point.
 if "active_page" not in st.session_state:
-    st.session_state.active_page = "Dashboard"
+    st.session_state.active_page = "Landing"
 
 
 def go_to(label):
     st.session_state.active_page = label
 
 
-# Brand and navigation in a single top bar
-with st.container(key="topbar"):
-    cols = st.columns([1.7, 1.15, 1.1, 1.4, 1.35], vertical_alignment="center")
-    cols[0].markdown(
-        '<div class="brand">Insight<span>AI</span></div>',
-        unsafe_allow_html=True,
-    )
-    for index, (label, icon) in enumerate(pages):
-        cols[index + 1].button(
-            label,
-            key=f"nav_{index}",
-            icon=icon,
-            type="primary" if st.session_state.active_page == label else "secondary",
-            width="stretch",
-            on_click=go_to,
-            args=(label,),
-        )
-
 page = st.session_state.active_page
 
 
-if page =="Dashboard":
+# Show landing page before entering the application.
+if page == "Landing":
+    render_landing_page()
+    st.stop()
+
+
+# Brand and navigation in a single top bar
+with st.container(key="topbar"):
+    brand, nav = st.columns([1, 2.4], vertical_alignment="center")
+
+    brand.markdown(
+        '<div class="brand">Insight<span>AI</span></div>',
+        unsafe_allow_html=True,
+    )
+
+    with nav:
+        with st.container(
+            key="nav",
+            horizontal=True,
+            horizontal_alignment="right",
+            gap="small"
+        ):
+            for index, label in enumerate(pages):
+                ui.button(
+                    label,
+                    key=f"nav_{index}",
+                    variant=(
+                        "default"
+                        if page == label
+                        else "outline"
+                    ),
+                    on_click=lambda label=label: go_to(label),
+                )
+
+
+# Application page routing
+if page == "Dashboard":
     render_dashboard()
 
 elif page == "Datasets":
