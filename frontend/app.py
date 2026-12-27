@@ -13,6 +13,7 @@ from frontend.components.ask_view import render_ask_view
 from frontend.components.dashboard_view import render_dashboard
 from frontend.components.history_view import render_history_view
 from frontend.components.landing_view import render_landing_page
+from frontend.components.signin_view import render_signin_page
 
 
 st.set_page_config(
@@ -25,34 +26,89 @@ st.set_page_config(
 apply_custom_theme()
 
 
-pages = ["Dashboard", "Datasets", "Ask InsightAI", "Query History"]
-
-# Landing page is the default entry point.
-if "active_page" not in st.session_state:
-    st.session_state.active_page = "Landing"
-
-
-def go_to(label):
-    st.session_state.active_page = label
-
-
-page = st.session_state.active_page
+# All application pages, including public pages
+pages = [
+    "Landing",
+    "Sign In",
+    "Dashboard",
+    "Datasets",
+    "Ask InsightAI",
+    "Query History",
+]
 
 
-# Show landing page before entering the application.
+# Restore the active page from URL or session state
+url_page = st.query_params.get("page")
+
+if url_page in pages:
+    page = url_page
+elif st.session_state.get("active_page") in pages:
+    page = st.session_state.active_page
+else:
+    page = "Landing"
+
+# Authentication protection
+if not st.user.is_logged_in:
+    if page not in ["Landing", "Sign In"]:
+        page = "Landing"
+
+# Synchronize page state
+st.session_state.active_page = page
+
+if st.query_params.get("page") != page:
+    st.query_params["page"] = page
+
+# Redirect authenticated users from public pages to Dashboard 
+if st.user.is_logged_in and page in ["Landing", "Sign In"]:
+    page = "Dashboard"
+    st.session_state.active_page = page
+    st.query_params["page"] = page
+
+# Public landing page
 if page == "Landing":
     render_landing_page()
     st.stop()
 
 
-# Brand and navigation in a single top bar
-with st.container(key="topbar"):
-    brand, nav = st.columns([1, 2.4], vertical_alignment="center")
+# Public sign-in page
+if page == "Sign In":
+    render_signin_page()
+    st.stop()
 
-    brand.markdown(
-        '<div class="brand">Insight<span>AI</span></div>',
-        unsafe_allow_html=True,
+
+# Protect all application pages
+if not st.user.is_logged_in:
+    st.session_state.active_page = "Landing"
+    st.query_params["page"] = "Landing"
+    st.rerun()
+
+
+# Navigation callback
+def go_to(label):
+    st.session_state.active_page = label
+    st.query_params["page"] = label
+
+
+# Application navigation
+with st.container(key="topbar"):
+
+    brand, nav = st.columns(
+        [1, 2.4],
+        vertical_alignment="center"
     )
+
+    with brand:
+        st.markdown(
+            """
+            <a href="?page=Landing" target="_self"
+               style="text-decoration: none;">
+                <div class="brand">
+                    Insight<span>AI</span>
+                </div>
+            </a>
+            """,
+            unsafe_allow_html=True,
+        )
 
     with nav:
         with st.container(
@@ -61,7 +117,8 @@ with st.container(key="topbar"):
             horizontal_alignment="right",
             gap="small"
         ):
-            for index, label in enumerate(pages):
+
+            for index, label in enumerate(pages[2:]):
                 ui.button(
                     label,
                     key=f"nav_{index}",
@@ -72,6 +129,12 @@ with st.container(key="topbar"):
                     ),
                     on_click=lambda label=label: go_to(label),
                 )
+
+            st.button(
+                "Sign out",
+                key="logout_button",
+                on_click=st.logout
+            )
 
 
 # Application page routing

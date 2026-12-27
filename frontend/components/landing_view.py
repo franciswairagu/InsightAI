@@ -210,17 +210,37 @@ def render_landing_page():
         """),
     )
 
-    _, button_col, _ = st.columns([1.2, 1, 1.2])
+    # Landing page navigation 
+    def go_to_signin():
+        st.session_state.active_page = "Sign In"
+        st.query_params["page"] = "Sign In"
+
+    _, button_col, _ = st.columns([1, 2, 1])
 
     with button_col:
-        if st.button(
-            "Get Started →",
-            type="primary",
-            width="stretch",
-            key="landing_get_started",
-        ):
-            st.session_state.active_page = "Dashboard"
-            st.rerun()
+        get_started, sign_in = st.columns(2, gap="medium")
+
+        with get_started:
+            if st.button(
+                "Get Started →",
+                type="primary",
+                width="stretch",
+                key="landing_get_started",
+            ):
+                st.session_state.active_page = "Sign In"
+                st.query_params["page"] = "Sign In"
+                st.rerun()
+
+        with sign_in:
+            if st.button(
+                "Sign In",
+                type="secondary",
+                width="stretch",
+                key="landing_sign_in",
+            ):
+                st.session_state.active_page = "Sign In"
+                st.query_params["page"] = "Sign In"
+                st.rerun()
 
     st.html("<br><br>")
 
