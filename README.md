@@ -2,25 +2,50 @@
 
 **Ask questions about your data. Get insights, not just queries.**
 
-InsightAI is an AI-powered business intelligence platform that allows users to upload CSV datasets, explore their data, and ask questions in natural language. It translates questions into SQL, executes validated queries against PostgreSQL, and presents results in a user-friendly interface.
+InsightAI is an AI-powered business intelligence platform that helps users explore datasets, understand patterns, and extract insights using natural language.
 
-The goal is to make data analysis more accessible by allowing users to interact with their datasets without needing to write SQL manually.
+Users can upload CSV and Excel files, inspect dataset structures, explore data quality statistics, and ask questions without writing SQL manually.
+
+Powered by FastAPI, PostgreSQL, and Google's Gemini API, InsightAI translates natural-language questions into SQL, validates generated queries, executes supported read-only operations, and presents results through an interactive Streamlit interface.
+
+The goal is to make data analysis more accessible by combining AI-assisted querying with practical data exploration and visualization tools.
 
 ---
 
 ## Features
 
-- **CSV Upload:** Upload CSV datasets and register their metadata.
-- **Dynamic Data Storage:** Store uploaded datasets in dynamically generated PostgreSQL tables.
-- **Dataset Management:** Browse uploaded datasets and inspect their schemas.
-- **AI-Powered Questions:** Ask natural-language questions about your data.
-- **SQL Generation:** Use Google's Gemini API to translate questions into SQL.
-- **SQL Validation:** Validate generated SQL before execution.
-- **Query Execution:** Execute supported read-only queries against PostgreSQL.
-- **Data Profiling:** Explore dataset statistics, missing values, completeness, and duplicate records.
-- **Visualizations:** Generate visual representations of query results.
-- **Query History:** Review previous questions and their results.
-- **Docker Support:** Run the application and its database using Docker Compose.
+### Dataset Management
+- **CSV Upload:** Upload CSV datasets for analysis.
+- **Excel Upload:** Support for `.xlsx` and `.xls` files.
+- **File Validation:** Validate uploaded files, formats, and structures before storage.
+- **20 MB Upload Limit:** Support uploads of files up to 20 MB.
+- **Dynamic Data Storage:** Automatically create PostgreSQL tables for uploaded datasets.
+- **Dataset Metadata:** Store dataset information, column mappings, inferred data types, and upload timestamps.
+- **Dataset Overview:** Browse uploaded datasets and view record counts, column counts, and processing status.
+- **Dataset Deletion:** Permanently delete datasets, their associated PostgreSQL tables, metadata, and query history.
+
+### Data Exploration and Profiling
+- **Dataset Profiles:** Explore descriptive statistics and dataset characteristics.
+- **Summary Statistics:** Examine measures such as mean, median, standard deviation, minimum, maximum, and other statistical indicators.
+- **Data Quality Analysis:** Identify missing values, duplicate records, and completeness issues.
+- **Outlier Analysis:** Identify potential outliers in numerical data.
+- **Schema Inspection:** Explore database table structures, column names, and inferred data types.
+
+### AI-Powered Analytics
+- **Natural-Language Questions:** Ask questions about datasets using everyday language.
+- **AI SQL Generation:** Use Google's Gemini API to translate questions into SQL.
+- **SQL Validation:** Validate generated SQL using SQLGlot before execution.
+- **Read-Only Query Execution:** Execute supported queries against PostgreSQL.
+- **Results and Insights:** Present query results in an accessible format.
+- **Visualizations:** Generate charts based on query results.
+- **Query History:** Save and revisit previous questions, generated SQL, results, and visualizations.
+
+### User Interface and Deployment
+- **Interactive Dashboard:** Explore dataset information and analytical insights.
+- **Modern UI:** A customized interface using Streamlit and streamlit-shadcn-ui.
+- **REST API:** FastAPI backend with documented endpoints.
+- **Database Migrations:** Manage database schema changes using Alembic.
+- **Docker Support:** Run the frontend, backend, and PostgreSQL database using Docker Compose.
 
 ---
 
@@ -29,31 +54,31 @@ The goal is to make data analysis more accessible by allowing users to interact 
 InsightAI uses a frontend-backend architecture.
 
 ```text
-                 USER
-                   |
-                   v
-          STREAMLIT FRONTEND
-                   |
-                   | HTTP / REST API
-                   v
-             FASTAPI BACKEND
-                   |
-          +--------+--------+
-          |                 |
-          v                 v
-     POSTGRESQL          GEMINI API
-          |                 |
-          v                 v
-    DATA STORAGE       SQL GENERATION
+                    USER
+                      |
+                      v
+             STREAMLIT FRONTEND
+                      |
+                      | HTTP / REST API
+                      v
+               FASTAPI BACKEND
+                      |
+          +-----------+-----------+
+          |           |           |
+          v           v           v
+      POSTGRESQL   GEMINI API   DATA SERVICES
+          |           |           |
+          v           v           v
+     DATA STORAGE  SQL GENERATION  PROFILING
+          |           |
+          v           v
+     QUERY EXECUTION <--- SQL VALIDATION
           |
           v
-    QUERY EXECUTION
+    RESULTS & VISUALIZATIONS
           |
           v
-    RESULTS & INSIGHTS
-          |
-          v
-      FRONTEND
+      STREAMLIT UI
 ```
 
 ### Technology Stack
@@ -69,6 +94,7 @@ InsightAI uses a frontend-backend architecture.
 | AI integration | Google Gemini API |
 | SQL validation | SQLGlot |
 | Data processing | Pandas |
+| Excel processing | openpyxl, xlrd |
 | Containerization | Docker |
 | Language | Python 3.12 |
 
@@ -82,18 +108,24 @@ InsightAI/
 ├── backend/
 │   └── app/
 │       ├── api/
-│       │   └── v1/
+│       │   └── routes/
 │       ├── core/
-│       ├── db/
-│       ├── models/
+│       ├── database/
+│       │   ├── base.py
+│       │   ├── connection.py
+│       │   ├── session.py
+│       │   ├── dataset_models.py
+│       │   └── query_models.py
 │       ├── schemas/
 │       ├── services/
 │       └── main.py
 │
 ├── frontend/
 │   ├── components/
+│   │   ├── landing_view.py
 │   │   ├── dashboard_view.py
 │   │   ├── dataset_view.py
+│   │   ├── profile_view.py
 │   │   ├── ask_view.py
 │   │   ├── history_view.py
 │   │   └── theme.py
@@ -123,7 +155,7 @@ InsightAI/
 ### Prerequisites
 
 - Python 3.12
-- PostgreSQL (for local development)
+- PostgreSQL
 - Docker Engine and Docker Compose (for containerized deployment)
 - Google Gemini API key
 
@@ -162,7 +194,9 @@ GEMINI_API_KEY=your_gemini_api_key
 CORS_ORIGINS=http://localhost:8501
 ```
 
-Use your own database credentials and API key. Never commit `.env` or expose API keys in source code.
+Use your own database credentials and API key.
+
+**Never commit `.env` or expose API keys in source code.**
 
 ### 5. Set up the database
 
@@ -180,7 +214,7 @@ From the project root:
 python -m uvicorn backend.app.main:app --reload
 ```
 
-Backend API:
+Backend:
 
 ```text
 http://localhost:8000
@@ -214,7 +248,7 @@ InsightAI can also run as a multi-container application.
 
 ### 1. Configure Docker environment variables
 
-Ensure your `.env` file contains the Docker database configuration:
+Ensure your `.env` file contains:
 
 ```env
 POSTGRES_DB=insightai
@@ -275,13 +309,24 @@ The PostgreSQL database uses a persistent Docker volume. Stopping the containers
 
 ### 1. Dataset Upload
 
-Users upload CSV files through the Streamlit interface.
+Users upload CSV or Excel files through the Streamlit interface.
 
-The backend processes the uploaded file, identifies its columns and data types, and creates a corresponding PostgreSQL table under the `uploaded_data` schema.
+The backend validates and processes the uploaded file, identifies its columns and data types, and creates a corresponding PostgreSQL table under the `uploaded_data` schema.
 
 Dataset metadata and column information are stored separately.
 
-### 2. Natural-Language Questions
+### 2. Data Profiling
+
+InsightAI analyzes uploaded datasets and generates descriptive statistics and data quality information.
+
+Users can explore:
+- Numerical summary statistics.
+- Missing values.
+- Duplicate records.
+- Potential outliers.
+- Dataset dimensions and column information.
+
+### 3. Natural-Language Questions
 
 Users select a dataset and submit questions such as:
 
@@ -297,25 +342,31 @@ What is the average sales value?
 Which product has the highest quantity?
 ```
 
-### 3. AI SQL Generation
+### 4. AI SQL Generation
 
 The backend sends relevant dataset schema information and the user's question to Gemini.
 
 Gemini generates a SQL query based on the available dataset.
 
-### 4. SQL Validation and Execution
+### 5. SQL Validation and Execution
 
-Generated SQL is validated before execution.
+Generated SQL is parsed and validated using SQLGlot before execution.
 
 The application is designed to restrict generated queries to supported read-only operations.
 
 Valid queries are executed against PostgreSQL, and their results are returned to the frontend.
 
-### 5. Results and Visualization
+### 6. Results and Visualization
 
-InsightAI presents the query results and, where appropriate, generates visualizations to help users understand their data.
+InsightAI presents query results and generates appropriate visualizations to help users understand their data.
 
-Query history allows users to revisit previous analyses.
+Query history allows users to revisit previous analyses, including their questions, SQL queries, results, and visualizations.
+
+### 7. Dataset Management
+
+Users can browse uploaded datasets, inspect their profiles and database schemas, and permanently delete datasets they no longer need.
+
+Deletion removes the associated physical PostgreSQL table, metadata, and query history.
 
 ---
 
@@ -329,16 +380,18 @@ The backend exposes versioned REST endpoints under:
 
 Core functionality includes:
 
-| Functionality | Endpoint |
-|---|---|
-| Upload dataset | `POST /api/v1/datasets/upload` |
-| List datasets | `GET /api/v1/datasets` |
-| Dataset schema | `GET /api/v1/datasets/{dataset_id}/schema` |
-| Dataset profile | `GET /api/v1/datasets/{dataset_id}/profile` |
-| Ask a question | `POST /api/v1/...` |
-| Query history | `GET /api/v1/...` |
+| Functionality | Method | Endpoint |
+|---|---|---|
+| Upload dataset | POST | `/api/v1/datasets/upload` |
+| List datasets | GET | `/api/v1/datasets` |
+| Dataset details | GET | `/api/v1/datasets/{dataset_id}` |
+| Delete dataset | DELETE | `/api/v1/datasets/{dataset_id}` |
+| Dataset schema | GET | `/api/v1/datasets/{dataset_id}/schema` |
+| Dataset profile | GET | `/api/v1/datasets/{dataset_id}/profile` |
+| Ask a question | POST | `/api/v1/datasets/{dataset_id}/query` |
+| Query history | GET | `/api/v1/datasets/{dataset_id}/queries` |
 
-For the complete endpoint definitions, visit `/docs` while the backend is running.
+For complete endpoint definitions, visit `/docs` while the backend is running.
 
 ---
 
@@ -347,11 +400,13 @@ For the complete endpoint definitions, visit `/docs` while the backend is runnin
 - Keep API keys and database credentials in environment variables.
 - Never commit `.env` files.
 - Validate uploaded files before processing.
-- Restrict generated SQL to read-only operations.
+- Enforce upload size limits.
+- Restrict generated SQL to supported read-only operations.
 - Validate SQL before execution.
-- Apply appropriate file-size limits.
 - Avoid exposing database credentials to the frontend.
 - Use authentication and authorization before exposing the application publicly.
+- Apply appropriate database permissions and connection security.
+- Use encrypted connections when connecting to external databases.
 
 ---
 
@@ -359,28 +414,50 @@ For the complete endpoint definitions, visit `/docs` while the backend is runnin
 
 InsightAI is under active development.
 
-The core application includes dataset ingestion, PostgreSQL storage, AI-assisted SQL generation, query execution, data profiling, and query history.
+The core application currently includes:
 
-Current development priorities include:
+- CSV and Excel dataset ingestion.
+- Dynamic PostgreSQL table creation.
+- Dataset metadata and schema management.
+- Dataset deletion.
+- AI-assisted SQL generation using Gemini.
+- SQL validation and query execution.
+- Data profiling and statistical summaries.
+- Data quality analysis.
+- Query visualizations.
+- Query history.
+- Docker-based application deployment.
 
-- Improving the user interface with Shadcn components.
-- Strengthening error handling and validation.
-- Improving the analytics and visualization experience.
-- Testing the complete Docker deployment workflow.
-- Preparing the application for production deployment.
+Development is focused on improving reliability, usability, and preparing the platform for broader use.
 
 ---
 
 ## Future Improvements
 
-- User authentication and workspace management.
-- Support for Excel and additional data formats.
+### Data Connectivity
+- **Direct Database Connections:** Allow users to connect external databases directly to InsightAI instead of uploading files.
+- Support PostgreSQL, MySQL, and Microsoft SQL Server.
+- Securely store and manage database connection credentials.
+- Provide database, schema, and table discovery.
+- Support multiple database connections per workspace.
+- Implement read-only database access by default.
+- Enable AI-powered querying against connected databases.
+
+### Analytics and Reporting
+- Interactive dashboards with customizable charts.
+- Export query results to CSV and Excel.
 - More advanced visualizations.
-- Interactive dashboards.
-- Exporting query results.
-- Improved AI-generated explanations.
+- Scheduled reports and automated insights.
+- Improved AI-generated explanations and recommendations.
 - Query optimization and caching.
+
+### Platform and Infrastructure
+- User authentication and workspace management.
+- Role-based access control.
+- Improved multi-user support.
+- Background processing for large datasets.
 - Production-ready deployment and monitoring.
+- Improved automated testing and CI/CD.
 
 ---
 
@@ -395,5 +472,3 @@ Contributions, suggestions, and feedback are welcome.
 5. Submit a pull request.
 
 ---
-
-**InsightAI — Turn your data into decisions.**
