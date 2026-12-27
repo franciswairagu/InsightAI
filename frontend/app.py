@@ -14,7 +14,7 @@ from frontend.components.dashboard_view import render_dashboard
 from frontend.components.history_view import render_history_view
 from frontend.components.landing_view import render_landing_page
 from frontend.components.signin_view import render_signin_page
-
+from frontend.services.auth_api import authenticate_with_google
 
 st.set_page_config(
     page_title="InsightAI",
@@ -58,16 +58,12 @@ st.session_state.active_page = page
 if st.query_params.get("page") != page:
     st.query_params["page"] = page
 
-# Redirect authenticated users from public pages to Dashboard 
+# Redirect authenticated users from public pages to Dashboard
 if st.user.is_logged_in and page in ["Landing", "Sign In"]:
     page = "Dashboard"
     st.session_state.active_page = page
     st.query_params["page"] = page
 
-# if st.user.is_logged_in:
-#     has_id_token = "id" in st.user.tokens
-
-#     st.write("Google ID token available:", has_id_token)
 
 # Public landing page
 if page == "Landing":
@@ -80,6 +76,18 @@ if page == "Sign In":
     render_signin_page()
     st.stop()
 
+# Backend authentication for logged-in users
+if st.user.is_logged_in and "backend_user" not in st.session_state:
+    try:
+        google_id_token = st.user.tokens["id"]
+
+        st.session_state.backend_user = authenticate_with_google(
+            google_id_token
+        )
+
+    except Exception as exc:
+        st.error(f"Could not authenticate with InsightAI: {exc}")
+        st.stop()
 
 # Protect all application pages
 if not st.user.is_logged_in:
