@@ -24,7 +24,9 @@ from backend.app.services.query_history_service import (
 )
 from backend.app.services.sql_validator import SQLValidationError
 from backend.app.services.query_executor import QueryExecutionError
-from backend.app.database.dataset_models import Dataset
+from backend.app.database.user_models import User
+from backend.app.api.dependencies.dataset_access import get_owned_dataset
+from backend.app.api.dependencies.auth import get_current_user
 
 from backend.app.services.llm_providers.gemini import (
     LLMConfigurationError,
@@ -49,8 +51,15 @@ history_router = APIRouter(tags=["Query History"])
 def ask_dataset(
     dataset_id: int,
     request: QueryRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    dataset = get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id,
+    )
+
     try:
         return prepare_query(
             db=db,
@@ -128,15 +137,14 @@ def list_dataset_queries(
     dataset_id : int,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    dataset = db.get(Dataset, dataset_id)
-
-    if dataset is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Dataset not found"
-        )
+    dataset = get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id,
+    )
 
     queries = get_dataset_query_history(
         db=db,
@@ -158,7 +166,8 @@ def list_dataset_queries(
 )
 def retrieve_query(
     query_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     query = get_query_by_id(
         db=db,
@@ -171,5 +180,10 @@ def retrieve_query(
             detail="Query history record not found"
         )
 
-    return query
+    get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id
+    )
 
+    return query

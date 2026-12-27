@@ -58,7 +58,7 @@ st.session_state.active_page = page
 if st.query_params.get("page") != page:
     st.query_params["page"] = page
 
-# Redirect authenticated users from public pages to Dashboard
+# Redirect authenticated users from public pages to Dashboard 
 if st.user.is_logged_in and page in ["Landing", "Sign In"]:
     page = "Dashboard"
     st.session_state.active_page = page
@@ -76,14 +76,22 @@ if page == "Sign In":
     render_signin_page()
     st.stop()
 
-# Backend authentication for logged-in users
+# Backend authentication for logged-in users 
 if st.user.is_logged_in and "backend_user" not in st.session_state:
     try:
         google_id_token = st.user.tokens["id"]
 
-        st.session_state.backend_user = authenticate_with_google(
-            google_id_token
-        )
+        auth_response = authenticate_with_google(google_id_token)
+
+        st.session_state.backend_user = auth_response["user"]
+        st.session_state.access_token = auth_response["access_token"]
+
+        # st.success("Backend authentication successful!")
+        # st.json({
+        #     "user": auth_response["user"],
+        #     "token_type": auth_response["token_type"],
+        #     "access_token_received": auth_response["access_token"],
+        # })
 
     except Exception as exc:
         st.error(f"Could not authenticate with InsightAI: {exc}")

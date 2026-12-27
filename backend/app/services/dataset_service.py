@@ -73,7 +73,8 @@ def register_dataset(
         db: Session,
         filename: str,
         report: dict,
-        database_columns: list[str]
+        database_columns: list[str],
+        user_id: int,
 ) -> Dataset:
 
     dataset = Dataset(
@@ -81,7 +82,8 @@ def register_dataset(
         table_name=f"pending_{uuid4().hex}",
         row_count=report["total_rows"],
         column_count=report["total_columns"],
-        status="inspected"
+        status="inspected",
+        user_id=user_id,
     )
 
     try:
@@ -402,7 +404,8 @@ def store_dataset(
         db: Session,
         filename: str,
         df: pd.DataFrame,
-        report: dict
+        report: dict,
+        user_id: int,
 ) -> Dataset:
 
     database_columns = make_unique_column_names(
@@ -415,7 +418,8 @@ def store_dataset(
             db=db,
             filename=filename,
             report=report,
-            database_columns=database_columns
+            database_columns=database_columns,
+            user_id=user_id
         )
 
         # Build it's physical PostgreSQL table 

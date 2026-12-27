@@ -1,3 +1,5 @@
+import jwt
+from datetime import datetime, timedelta, timezone
 from google.auth.transport import requests
 from google.oauth2 import id_token
 from sqlalchemy.orm import Session
@@ -67,3 +69,25 @@ def get_or_create_user(db: Session, claims: dict) -> User:
     db.refresh(user)
 
     return user
+
+
+def create_access_token(user: User) -> str:
+    now = datetime.now(timezone.utc)
+
+    expires_at = now + timedelta(
+        minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+
+    payload = {
+        "sub": str(user.user_id),
+        "email": user.email,
+        "iat": now,
+        "exp": expires_at,
+        "type": "access",
+    }
+
+    return jwt.encode(
+        payload,
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )

@@ -12,4 +12,9 @@ class UserResponse(BaseModel):
     email: str
     full_name: str | None = None
     profile_picture: str | None = None
-    
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = 'bearer'
+    user: UserResponse

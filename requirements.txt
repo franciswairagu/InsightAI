@@ -55,6 +55,7 @@ pydantic-core==2.50.5
 pydantic-settings==2.16.4
 pydeck==0.9.4
 pygments==2.21.1
+pyjwt==2.15.1
 pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4

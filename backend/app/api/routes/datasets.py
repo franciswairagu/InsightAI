@@ -32,6 +32,9 @@ from backend.app.services.dataset_service import (
     store_dataset,
     delete_dataset
 )
+from backend.app.database.user_models import User
+from backend.app.api.dependencies.auth import get_current_user
+from backend.app.api.dependencies.dataset_access import get_owned_dataset
 
 import logging
 
@@ -44,7 +47,8 @@ MAX_FILE_SIZE = 20 * 1024 * 1024 # 20MB
 @router.post("/upload", status_code=201)
 async def upload_dataset(
     file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     filename = file.filename or ""
     allowed_extensions = {".csv", ".xlsx", ".xls"}
@@ -76,7 +80,8 @@ async def upload_dataset(
             db=db,
             filename=filename,
             df=df,
-            report=report
+            report=report,
+            user_id=current_user.user_id
         )
 
 
@@ -116,14 +121,20 @@ async def upload_dataset(
 def list_datasets(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    total = db.scalar(
-        select(func.count()).select_from(Dataset)
+    total_statement = (
+        select(func.count())
+        .select_from(Dataset)
+        .where(Dataset.user_id == current_user.user_id)
     )
+    
+    total = db.scalar(total_statement)
 
     statement = (
         select(Dataset)
+        .where(Dataset.user_id == current_user.user_id)
         .order_by(Dataset.created_at.desc())
         .limit(limit)
         .offset(offset)
@@ -143,19 +154,20 @@ def list_datasets(
 @router.delete("/{dataset_id}")
 def remove_dataset(
     dataset_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
     try:
-        return delete_dataset(
+        dataset = get_owned_dataset(
             db=db,
-            dataset_id=dataset_id
+            dataset_id=dataset_id,
+            user_id=current_user.user_id
         )
 
-    except ValueError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=str(e)
-        ) from e
+        return delete_dataset(
+            db=db,
+            dataset_id=dataset.dataset_id
+        )
 
     except SQLAlchemyError:
         db.rollback()
@@ -173,17 +185,14 @@ def remove_dataset(
 @router.get("/{dataset_id}", response_model=DatasetDetail)
 def get_dataset_details(
     dataset_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
-    dataset = db.get(Dataset, dataset_id)
-
-    if dataset is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Dataset not found"
-        )
-
-    return dataset
+    return get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id
+    )
 
 
 @router.get(
@@ -192,19 +201,20 @@ def get_dataset_details(
 )
 def retrieve_dataset_schema(
     dataset_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+    dataset = get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id
+    )
+
     try:
         return get_dataset_schema(
             db=db,
-            dataset_id=dataset_id
+            dataset_id=dataset.dataset_id,
         )
-
-    except DatasetNotFoundError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error)
-        ) from error
 
     except DatasetSchemaError as error:
         raise HTTPException(
@@ -219,19 +229,20 @@ def retrieve_dataset_schema(
 )
 def retrieve_dataset_profile(
     dataset_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+    dataset = get_owned_dataset(
+        db=db,
+        dataset_id=dataset_id,
+        user_id=current_user.user_id
+    )
+
     try:
         return profile_dataset(
             db=db,
-            dataset_id=dataset_id
+            dataset_id=dataset.dataset_id
         )
-
-    except DatasetProfileNotFoundError as e:
-        raise HTTPException(
-            status_code=404,
-            detail=str(e)
-        ) from e
 
     except DatasetProfileError as e:
         raise HTTPException(
