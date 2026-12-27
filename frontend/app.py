@@ -64,6 +64,11 @@ if st.user.is_logged_in and page in ["Landing", "Sign In"]:
     st.session_state.active_page = page
     st.query_params["page"] = page
 
+# if st.user.is_logged_in:
+#     has_id_token = "id" in st.user.tokens
+
+#     st.write("Google ID token available:", has_id_token)
+
 # Public landing page
 if page == "Landing":
     render_landing_page()
