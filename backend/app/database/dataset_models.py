@@ -5,12 +5,13 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
-    func
+    func,
+    Boolean
 )
 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from backend.app.database.base import Base
+from backend.app.database.user_models import User
 
 class Dataset(Base):
     __tablename__ = "datasets"
@@ -18,6 +19,12 @@ class Dataset(Base):
     dataset_id: Mapped[int] = mapped_column(
         Integer,
         primary_key=True
+    )
+
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True
     )
 
     original_filename: Mapped[str] = mapped_column(
@@ -56,6 +63,10 @@ class Dataset(Base):
     columns: Mapped[list["DatasetColumn"]] = relationship(
         back_populates="dataset",
         cascade="all, delete-orphan"
+    )
+
+    user: Mapped["User | None"] = relationship(
+        back_populates="datasets"
     )
 
 
@@ -101,4 +112,3 @@ class DatasetColumn(Base):
     dataset: Mapped["Dataset"] = relationship(
         back_populates="columns"
     )
-

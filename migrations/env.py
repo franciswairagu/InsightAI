@@ -26,8 +26,9 @@ if config.config_file_name is not None:
 # target_metadata = mymodel.Base.metadata
 from backend.app.database.base import Base
 from backend.app.database import models
-from backend.app.database import dataset_models
 from backend.app.database import query_models
+from backend.app.database.dataset_models import Dataset, DatasetColumn
+from backend.app.database.user_models import User
 
 target_metadata = Base.metadata
 
