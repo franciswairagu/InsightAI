@@ -18,6 +18,7 @@ RECENT_ACTIVITY_LIMIT = 5
 def _navigate_to_datasets():
     """Navigate to the Datasets page."""
     st.session_state.active_page = "Datasets"
+    st.query_params["page"] = "Datasets"
 
 
 def _load_all_datasets():

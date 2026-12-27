@@ -36,11 +36,18 @@ def google_login(
             "user": user,
         }
 
-    except ValueError:
+    except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Google authentication token.",
-        )
+        ) from error
+
+    # except ValueError as exc:
+    #     print(
+    #         f"Google token verification error: "
+    #         f"{type(exc).__name__}: {exc}"
+    #     )
+    #     raise ValueError("Invalid Google ID token") from exc
 
 
 @router.get("/me", response_model=UserResponse)

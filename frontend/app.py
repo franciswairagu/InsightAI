@@ -1,4 +1,5 @@
-
+import time
+import jwt
 import sys
 from pathlib import Path
 
@@ -16,17 +17,58 @@ from frontend.components.landing_view import render_landing_page
 from frontend.components.signin_view import render_signin_page
 from frontend.services.auth_api import authenticate_with_google
 
+
+# Page configuration
 st.set_page_config(
     page_title="InsightAI",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed",
 )
 
 apply_custom_theme()
 
+# Validate Google ID token expiry
+def google_token_is_expired():
+    if not st.user.is_logged_in:
+        return False
 
-# All application pages, including public pages
+    token = st.user.tokens.get("id")
+
+    if not token:
+        return True
+
+    try:
+        claims = jwt.decode(
+            token,
+            options={
+                "verify_signature": False,
+                "verify_exp": False,
+                "verify_iat": False,
+                "verify_aud": False
+            },
+        )
+
+        expiry = claims.get("exp")
+
+        if expiry is None:
+            return True
+
+        return int(expiry) <= int(time.time())
+
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return True
+
+# Remove stale Google authentication sessions
+if google_token_is_expired():
+    st.session_state.pop("access_token", None)
+    st.session_state.pop("backend_user", None)
+
+    st.logout()
+    st.stop()
+
+
+# Page definitions
 pages = [
     "Landing",
     "Sign In",
@@ -36,8 +78,41 @@ pages = [
     "Query History",
 ]
 
+protected_pages = [
+    "Dashboard",
+    "Datasets",
+    "Ask InsightAI",
+    "Query History",
+]
 
-# Restore the active page from URL or session state
+
+# Authentication helpers
+
+def is_backend_authenticated():
+    return bool(
+        st.session_state.get("access_token")
+        and st.session_state.get("backend_user")
+    )
+
+
+def clear_backend_session():
+    st.session_state.pop("access_token", None)
+    st.session_state.pop("backend_user", None)
+
+
+def go_to(label):
+    st.session_state.active_page = label
+    st.query_params["page"] = label
+
+
+def sign_out():
+    clear_backend_session()
+    st.session_state.active_page = "Landing"
+    st.query_params["page"] = "Landing"
+    st.logout()
+
+
+# Restore active page
 url_page = st.query_params.get("page")
 
 if url_page in pages:
@@ -47,10 +122,63 @@ elif st.session_state.get("active_page") in pages:
 else:
     page = "Landing"
 
-# Authentication protection
-if not st.user.is_logged_in:
-    if page not in ["Landing", "Sign In"]:
-        page = "Landing"
+# Backend authentication state
+def is_backend_authenticated():
+    return bool(
+        st.session_state.get("access_token")
+        and st.session_state.get("backend_user")
+    )
+
+# Google to InsightAI authentication
+# If Google login has succeeded but InsightAI has not
+# authenticated the user, exchange the Google token now.
+#
+# This runs BEFORE rendering public pages so the user
+# is never left waiting on a second Dashboard button.
+
+if st.user.is_logged_in and not is_backend_authenticated():
+
+    try:
+        google_id_token = st.user.tokens.get("id")
+
+        if not google_id_token:
+            raise ValueError("Google ID token is unavailable.")
+
+        auth_response = authenticate_with_google(google_id_token)
+
+        st.session_state.backend_user = auth_response["user"]
+        st.session_state.access_token = auth_response["access_token"]
+
+        # Successful authentication: go directly to Dashboard.
+        st.session_state.active_page = "Dashboard"
+        st.query_params["page"] = "Dashboard"
+
+        st.rerun()
+
+    except Exception as exc:
+        st.session_state.pop("backend_user", None)
+        st.session_state.pop("access_token", None)
+
+        st.error(
+            "InsightAI could not complete authentication. "
+            "Please sign in again."
+        )
+
+        print(
+            f"Backend authentication failed: "
+            f"{type(exc).__name__}: {exc}"
+        )
+
+        st.stop()
+
+# Page protection
+if page in protected_pages and not is_backend_authenticated():
+
+    page = "Sign In" if st.user.is_logged_in else "Landing"
+
+# Redirect authenticated users
+if is_backend_authenticated() and page in ["Landing", "Sign In"]:
+    page = "Dashboard"
 
 # Synchronize page state
 st.session_state.active_page = page
@@ -58,64 +186,30 @@ st.session_state.active_page = page
 if st.query_params.get("page") != page:
     st.query_params["page"] = page
 
-# Redirect authenticated users from public pages to Dashboard 
-if st.user.is_logged_in and page in ["Landing", "Sign In"]:
-    page = "Dashboard"
-    st.session_state.active_page = page
-    st.query_params["page"] = page
-
-
-# Public landing page
+# Public pages
 if page == "Landing":
     render_landing_page()
     st.stop()
 
-
-# Public sign-in page
 if page == "Sign In":
     render_signin_page()
     st.stop()
 
-# Backend authentication for logged-in users 
-if st.user.is_logged_in and "backend_user" not in st.session_state:
-    try:
-        google_id_token = st.user.tokens["id"]
-
-        auth_response = authenticate_with_google(google_id_token)
-
-        st.session_state.backend_user = auth_response["user"]
-        st.session_state.access_token = auth_response["access_token"]
-
-        # st.success("Backend authentication successful!")
-        # st.json({
-        #     "user": auth_response["user"],
-        #     "token_type": auth_response["token_type"],
-        #     "access_token_received": auth_response["access_token"],
-        # })
-
-    except Exception as exc:
-        st.error(f"Could not authenticate with InsightAI: {exc}")
-        st.stop()
-
-# Protect all application pages
-if not st.user.is_logged_in:
-    st.session_state.active_page = "Landing"
-    st.query_params["page"] = "Landing"
+# Final protection
+if not is_backend_authenticated():
+    st.session_state.active_page = "Sign In"
+    st.query_params["page"] = "Sign In"
     st.rerun()
 
 
-# Navigation callback
-def go_to(label):
-    st.session_state.active_page = label
-    st.query_params["page"] = label
-
 
 # Application navigation
+
 with st.container(key="topbar"):
 
     brand, nav = st.columns(
         [1, 2.4],
-        vertical_alignment="center"
+        vertical_alignment="center",
     )
 
     with brand:
@@ -136,7 +230,7 @@ with st.container(key="topbar"):
             key="nav",
             horizontal=True,
             horizontal_alignment="right",
-            gap="small"
+            gap="small",
         ):
 
             for index, label in enumerate(pages[2:]):
@@ -154,11 +248,12 @@ with st.container(key="topbar"):
             st.button(
                 "Sign out",
                 key="logout_button",
-                on_click=st.logout
+                on_click=sign_out,
             )
 
 
-# Application page routing
+# Protected application pages
+
 if page == "Dashboard":
     render_dashboard()
 

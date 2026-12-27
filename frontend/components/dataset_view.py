@@ -286,7 +286,7 @@ def _render_delete_dataset(datasets):
         st.info("There are no datasets available to delete.0")
 
     dataset_options = {
-        int(dataset["dataset_id"]): dataset 
+        int(dataset["dataset_id"]): dataset
         for dataset in datasets
     }
 
@@ -297,8 +297,16 @@ def _render_delete_dataset(datasets):
             f'{dataset_options[dataset_id]["original_filename"]} '
             f'(ID: {dataset_id})'
         ),
-        key="delete_dataset_selector", 
+        key="delete_dataset_selector",
     )
+
+    if not dataset_options:
+        st.info("There are no datasets available to delete.")
+        return
+
+    if selected_id is None:
+        st.info("Select a dataset to continue.")
+        return
 
     selected_dataset = dataset_options[selected_id]
 
@@ -346,7 +354,7 @@ def _render_delete_dataset(datasets):
                 with st.spinner("Deleting dataset..."):
                     response = delete_dataset(pending_id)
 
-                # Clear cached data associated with this dataset 
+                # Clear cached data associated with this dataset
                 for key in (
                     "selected_dataset_id",
                     "dataset_profile",

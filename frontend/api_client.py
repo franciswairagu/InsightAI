@@ -1,6 +1,6 @@
 import os
 import requests
-
+import streamlit as st
 
 API_BASE_URL = os.getenv(
     "API_BASE_URL",
@@ -12,12 +12,25 @@ class APIError(Exception):
 
 
 def _request(method, endpoint, **kwargs):
-    url = f"{API_BASE_URL}{endpoint}"
+    url = f"{API_BASE_URL.rstrip('/')}{endpoint}"
+
+    # Retrieve the backend jwT from the streamlit session
+    access_token = st.session_state.get("access_token")
+
+    if not access_token:
+        raise APIError(
+            "Your session has expired. Please sign in again."
+        )
+
+    # Attach authentication to every protected API request
+    headers = kwargs.pop("headers", {})
+    headers["Authorization"] = f"Bearer {access_token}"
 
     try:
         response = requests.request(
             method=method,
             url=url,
+            headers=headers,
             timeout=120,
             **kwargs
         )
@@ -26,6 +39,11 @@ def _request(method, endpoint, **kwargs):
         return response.json()
 
     except requests.exceptions.HTTPError as error:
+        if error.response is not None and error.response.status_code == 401:
+            raise APIError(
+                "Your session has expired. Please sign in again."
+            ) from error
+
         try:
             detail = error.response.json().get(
                 "detail",
