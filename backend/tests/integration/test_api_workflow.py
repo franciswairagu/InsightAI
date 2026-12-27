@@ -2,6 +2,8 @@ import re
 import uuid
 import pytest
 
+from typing import Any, Literal
+from datetime import datetime
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, text
 
@@ -117,6 +119,28 @@ def test_user():
             db.delete(user)
             db.commit()
 
+        db.close()
+
+
+@pytest.fixture
+def other_user():
+    db = SessionLocal()
+    user = User(
+        google_sub=f"test-{uuid.uuid4().hex}",
+        email=f"other-{uuid.uuid4().hex}@example.com",
+        full_name="Other Integration User"
+    )
+
+    try:
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        yield user
+
+    finally:
+        db.delete(user)
+        db.commit()
         db.close()
 
 def test_complete_api_workflow(
@@ -324,3 +348,121 @@ def test_protected_dataset_endpoint_rejects_unauthenticated_user():
         response = client.get("/api/v1/datasets")
 
         assert response.status_code == 401
+
+
+def test_user_cannot_access_another_users_dataset(
+        client,
+        uploaded_dataset,
+        other_user,
+):
+    token = create_access_token(other_user)
+
+    with TestClient(app) as other_client:
+        other_client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
+        dataset_id = uploaded_dataset
+
+        endpoints = [
+            f"/api/v1/datasets/{dataset_id}"
+            f"/api/v1/datasets/{dataset_id}/schema"
+            f"/api/v1/datasets/{dataset_id}/profile"
+        ]
+
+        for endpoint in endpoints:
+            response = other_client.get(endpoint)
+            assert response.status_code == 404, (
+                f"Expected 404 for {endpoint}, "
+                f"recieved {response.status_code}"
+            )
+
+
+def test_user_cannot_access_another_users_query_history(
+    client,
+    uploaded_dataset,
+    other_user,
+    monkeypatch,
+):
+    dataset_id = uploaded_dataset["dataset_id"]
+
+    # Mock query execution so this test focuses on access control.
+    def fake_prepare_query(db, dataset_id, question):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            dataset_id=dataset_id,
+            query_id=999999,
+            created_at=datetime.now(),
+            question=question,
+            sql="SELECT COUNT(*) FROM uploaded_data.dataset_000103",
+            explanation="Count the rows in the dataset.",
+            answer="The dataset contains 3 rows.",
+            results={
+                "columns": ["count"],
+                "rows": [{"count": 3}],
+                "row_count": 1,
+            },
+            visualization={
+                "chart_type": None,
+                "x_column": None,
+                "y_column": None,
+                "reason": "No visualization is required.",
+            },
+        )
+
+    monkeypatch.setattr(
+        "backend.app.api.routes.queries.prepare_query",
+        fake_prepare_query,
+    )
+
+    response = client.post(
+        f"/api/v1/datasets/{dataset_id}/query",
+        json={"question": "How many rows are in this dataset?"},
+    )
+
+    assert response.status_code == 200, response.json()
+
+    query_id = response.json()["query_id"]
+
+    # Authenticate as another user.
+    token = create_access_token(other_user)
+
+    with TestClient(app) as other_client:
+        other_client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
+        response = other_client.get(
+            f"/api/v1/queries/{query_id}"
+        )
+
+        assert response.status_code == 404
+
+
+def test_user_cannot_delete_another_users_dataset(
+        client,
+        uploaded_dataset,
+        other_user,
+):
+    dataset_id = uploaded_dataset["dataset_id"]
+
+    token = create_access_token(other_user)
+
+    with TestClient(app) as other_client:
+        other_client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
+        response = other_client.delete(
+            f"/api/v1/datasets/{dataset_id}"
+        )
+
+        assert response.status_code == 404
+
+    # Verify the original owner can still access the dataset 
+    response = client.get(
+        f"/api/v1/datasets/{dataset_id}"
+    )
+
+    assert response.status_code == 200
