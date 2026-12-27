@@ -182,7 +182,7 @@ def retrieve_query(
 
     get_owned_dataset(
         db=db,
-        dataset_id=dataset_id,
+        dataset_id=query.dataset_id,
         user_id=current_user.user_id
     )
 

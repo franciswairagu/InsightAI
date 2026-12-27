@@ -1,4 +1,5 @@
 import re
+import uuid
 import pytest
 
 from fastapi.testclient import TestClient
@@ -10,13 +11,21 @@ from backend.app.database.session import SessionLocal
 from backend.app.database.dataset_models import Dataset
 from backend.app.database.query_models import QueryHistory
 from backend.app.services import query_engine
+from backend.app.database.user_models import User
+from backend.app.services.auth_service import create_access_token
 
 
 pytestmark = pytest.mark.integration
 
 @pytest.fixture
-def client():
+def client(test_user):
+    token = create_access_token(test_user)
+
     with TestClient(app) as test_client:
+        test_client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
         yield test_client
 
 
@@ -85,6 +94,30 @@ def uploaded_dataset(client):
             )
         )
 
+
+@pytest.fixture
+def test_user():
+    db = SessionLocal()
+
+    user = User(
+        google_sub=f"test-{uuid.uuid4().hex}",
+        email=f"test-{uuid.uuid4().hex}@example.com",
+        full_name="Integration Test User"
+    )
+
+    try: 
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        yield user
+
+    finally:
+        if user.user_id is not None:
+            db.delete(user)
+            db.commit()
+
+        db.close()
 
 def test_complete_api_workflow(
     client,
@@ -284,3 +317,10 @@ def test_query_engine_rejects_unsafe_sql(
 
     assert history_response.status_code == 200
     assert history_response.json()["queries"] == []
+
+
+def test_protected_dataset_endpoint_rejects_unauthenticated_user():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/datasets")
+
+        assert response.status_code == 401
