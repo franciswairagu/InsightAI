@@ -9,10 +9,12 @@ from backend.app.database.dataset_models import (
 )
 from sqlalchemy import (
     String, Integer, Boolean,
-    Numeric, Date, DateTime,
+    Numeric, Date, DateTime, delete,
     Float, MetaData, Table, Column, Text
 )
+from sqlalchemy import inspect as sqlalchemy_inspect
 from backend.app.database.connection import engine
+from backend.app.database.query_models import QueryHistory
 from decimal import Decimal
 import pandas as pd
 
@@ -456,6 +458,61 @@ def store_dataset(
     except Exception:
         db.rollback()
         raise
+
+
+def delete_dataset(db: Session, dataset_id: int) -> dict:
+    """Delete a dataset, its physical table, metadata and query history."""
+
+    dataset = db.get(Dataset, dataset_id)
+
+    if dataset is None:
+        raise ValueError("Dataset not found.")
+
+    # Verify that the table name matches the expected dataset ID.
+    expected_table_name = f"dataset_{dataset_id:06d}"
+
+    if dataset.table_name != expected_table_name:
+        raise ValueError("Dataset table name is invalid.")
+
+    try:
+        connection = db.connection()
+
+        # Delete this dataset's query history.
+        db.execute(
+            delete(QueryHistory).where(
+                QueryHistory.dataset_id == dataset_id
+            )
+        )
+
+        # Drop the physical PostgreSQL table.
+        dynamic_table = Table(
+            dataset.table_name,
+            MetaData(),
+            schema="uploaded_data"
+        )
+
+        dynamic_table.drop(
+            bind=connection,
+            checkfirst=True
+        )
+
+        # Delete dataset metadata.
+        # DatasetColumn records are deleted through ORM cascading.
+        db.delete(dataset)
+
+        db.commit()
+
+        return {
+            "dataset_id": dataset_id,
+            "filename": dataset.original_filename,
+            "message": "Dataset deleted successfully."
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
+
 
 
 

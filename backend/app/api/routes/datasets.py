@@ -29,7 +29,8 @@ from backend.app.services.dataset_service import (
     CSVValidationError,
     load_dataset,
     inspect_dataframe,
-    store_dataset
+    store_dataset,
+    delete_dataset
 )
 
 import logging
@@ -137,6 +138,36 @@ def list_datasets(
         "offset": offset
     }
 
+
+
+@router.delete("/{dataset_id}")
+def remove_dataset(
+    dataset_id: int,
+    db: Session = Depends(get_db)
+):
+    try:
+        return delete_dataset(
+            db=db,
+            dataset_id=dataset_id
+        )
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        ) from e
+
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception(
+            "Dataset deletion failed for iD %s",
+            dataset_id
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Dataset deletion failed."
+        )
 
 
 @router.get("/{dataset_id}", response_model=DatasetDetail)

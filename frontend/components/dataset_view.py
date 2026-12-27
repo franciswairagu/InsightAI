@@ -8,6 +8,7 @@ from frontend.api_client import (
     list_datasets,
     get_dataset_schema,
     get_dataset_profile,
+    delete_dataset,
 )
 
 from frontend.components.profile_view import render_dataset_profile
@@ -263,6 +264,120 @@ def _render_schema(datasets):
         )
 
 
+def _render_delete_dataset(datasets):
+    """Allow users to delete a dataset with explicit confirmation"""
+
+    success_message = st.session_state.pop(
+        "dataset_delete_success",
+        None
+    )
+
+    if success_message:
+        st.success(success_message)
+
+    st.divider()
+    st.subheader("Delete Dataset")
+    st.caption(
+        "Permanently remove a dataset, its stored records, "
+        "metadata and associated query history."
+    )
+
+    if not datasets:
+        st.info("There are no datasets available to delete.0")
+
+    dataset_options = {
+        int(dataset["dataset_id"]): dataset 
+        for dataset in datasets
+    }
+
+    selected_id = st.selectbox(
+        "Select a dataset",
+        options=list(dataset_options.keys()),
+        format_func=lambda dataset_id: (
+            f'{dataset_options[dataset_id]["original_filename"]} '
+            f'(ID: {dataset_id})'
+        ),
+        key="delete_dataset_selector", 
+    )
+
+    selected_dataset = dataset_options[selected_id]
+
+    st.warning(
+        f"You are selecting **{selected_dataset['original_filename']}** "
+        f"(ID: {selected_id}). This action cannot be undone."
+    )
+
+    if st.button(
+        "Delete dataset",
+        type="secondary",
+        icon=":material/delete:",
+        key="start_dataset_deletion",
+    ):
+        st.session_state.pending_dataset_deletion = selected_id
+
+    pending_id = st.session_state.get(
+        "pending_dataset_deletion"
+    )
+
+    if pending_id is None:
+        return
+
+    if pending_id not in dataset_options:
+        st.session_state.pending_dataset_deletion = None
+        return
+
+    pending_dataset = dataset_options[pending_id]
+
+    st.error(
+        f"Are you sure you want to permanently delete "
+        f"**{pending_dataset['original_filename']}**?"
+    )
+
+    confirm_col, cancel_col = st.columns(2)
+
+    with confirm_col:
+        if st.button(
+            "Yes, delete permanently",
+            type="primary",
+            icon=":material/delete_forever:",
+            key=f"confirm_delete_{pending_id}",
+        ):
+            try:
+                with st.spinner("Deleting dataset..."):
+                    response = delete_dataset(pending_id)
+
+                # Clear cached data associated with this dataset 
+                for key in (
+                    "selected_dataset_id",
+                    "dataset_profile",
+                    "dataset_schema",
+                    "dataset_schema_id",
+                ):
+                    st.session_state.pop(key, None)
+
+                st.session_state.pending_dataset_deletion = None
+
+                st.session_state.dataset_delete_success = (
+                    response.get(
+                        "message",
+                        "Dataset deleted successfully."
+                    )
+                )
+
+                st.rerun()
+
+            except APIError as e:
+                st.error(f"Dataset deletion failed: {e}")
+
+    with cancel_col:
+        if st.button(
+            "Cancel",
+            key=f"cancel_delete_{pending_id}"
+        ):
+            st.session_state.pending_dataset_deletion = None
+            st.rerun()
+
+
 def render_dataset_view():
     """Render the organized Datasets workspace."""
     st.title("Datasets")
@@ -287,6 +402,7 @@ def render_dataset_view():
             _render_upload()
             st.divider()
             _render_overview(datasets, total)
+            _render_delete_dataset(datasets)
 
         with profiles_tab:
             _render_profiles(datasets)

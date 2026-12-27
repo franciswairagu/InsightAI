@@ -120,3 +120,9 @@ def get_dataset_profile(dataset_id):
         "GET",
         f"/datasets/{dataset_id}/profile"
     )
+
+def delete_dataset(dataset_id):
+    return _request(
+        "DELETE",
+        f"/datasets/{dataset_id}"
+    )
