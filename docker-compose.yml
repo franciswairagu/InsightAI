@@ -71,5 +71,8 @@ services:
       backend:
         condition: service_healthy
 
+    volumes:
+      - ./.streamlit/secrets.toml:/app/.streamlit/secrets.toml:ro
+
 volumes:
   postgres_data:
