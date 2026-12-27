@@ -255,14 +255,24 @@ def render_dataset_profile(profile: dict):
     if statistics:
         st.write("**Summary statistics**")
 
-        statistic_columns = st.columns(len(statistics))
+        statistic_items = list(statistics.items())
 
-        for index, (name, value) in enumerate(statistics.items()):
-            with statistic_columns[index]:
-                st.metric(
-                    name.replace("_", " ").capitalize(),
-                    value if value is not None else "N/A"
-                )
+        for row_start in range(0, len(statistic_items), 5):
+            statistic_columns = st.columns(5)
+
+            row_statistics = statistic_items[
+                row_start: row_start + 5
+            ]
+
+            for column, (label, value) in zip(
+                statistic_columns,
+                row_statistics
+            ):
+                with column:
+                    st.metric(
+                        label=label.replace("_", " ").title(),
+                        value=value
+                    )
 
     top_values = selected_column["top_values"]
 
