@@ -46,7 +46,7 @@ router = APIRouter()
 MAX_FILE_SIZE = 20 * 1024 * 1024 # 20MB
 
 @router.post("/upload", status_code=201)
-async def upload_dataset(
+def upload_dataset(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -71,7 +71,7 @@ async def upload_dataset(
 
         # Read uploaded file
         started = time.perf_counter()
-        file_content = await file.read(MAX_FILE_SIZE + 1)
+        file_content = file.file.read(MAX_FILE_SIZE + 1)
 
         if len(file_content) > MAX_FILE_SIZE:
             raise HTTPException(
@@ -168,7 +168,7 @@ async def upload_dataset(
         )
 
     finally:
-        await file.close()
+        file.file.close()
 
 
 @router.get("", response_model=DatasetListResponse)
