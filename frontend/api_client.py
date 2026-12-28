@@ -40,21 +40,24 @@ def _request(method, endpoint, **kwargs):
         return response.json()
 
     except requests.exceptions.HTTPError as error:
-        if error.response is not None and error.response.status_code == 401:
+        response = error.response
+
+        if response is not None and response.status_code == 401:
             raise APIError(
                 "Your session has expired. Please sign in again."
             ) from error
 
+        status_code = response.status_code if response is not None else "Unknown"
+
         try:
-            detail = error.response.json().get(
-                "detail",
-                "The API request failed."
-            )
-
+            body = response.json()
+            detail = body.get("detail", body)
         except (ValueError, AttributeError):
-            detail = "The API request failed."
+            detail = response.text[:500] if response is not None else str(error)
 
-        raise APIError(str(detail)) from error
+        raise APIError(
+            f"Backend returned HTTP {status_code}: {detail}"
+        ) from error
 
     except requests.exceptions.ConnectionError as error:
         raise APIError(
