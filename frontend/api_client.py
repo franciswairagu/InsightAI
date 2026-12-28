@@ -32,7 +32,7 @@ def _request(method, endpoint, **kwargs):
             method=method,
             url=url,
             headers=headers,
-            timeout=120,
+            timeout=300,
             **kwargs
         )
 
