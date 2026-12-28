@@ -1,5 +1,6 @@
+import time
 from fastapi import (
-    APIRouter, UploadFile, File, 
+    APIRouter, UploadFile, File,
     HTTPException, Depends, Query
 )
 from sqlalchemy.orm import Session
@@ -62,20 +63,39 @@ async def upload_dataset(
         )
 
     try:
-        # Read uploaded file 
+        # Read uploaded file
+        started = time.perf_counter()
         file_content = await file.read(MAX_FILE_SIZE + 1)
 
         if len(file_content) > MAX_FILE_SIZE:
             raise HTTPException(
                 status_code=413,
-                detail="File exceeds the 20 MB upload limit.$08$"
+                detail="File exceeds the 20 MB upload limit."
             )
 
-        # Load and inspect CSV 
+        stage_started = time.perf_counter()
+
         df = load_dataset(file_content, filename)
+
+        logger.info(
+            "Upload filename=%s stage=file_parsing duration=%.2fs rows=%s columns=%s",
+            filename,
+            time.perf_counter() - stage_started,
+            len(df),
+            len(df.columns),
+        )
+
+        stage_started = time.perf_counter()
+
         report = inspect_dataframe(df)
 
-        # Store metadata, table and records 
+        logger.info(
+            "Upload filename=%s stage=data_inspection duration=%.2fs",
+            filename,
+            time.perf_counter() - stage_started,
+        )
+
+        # Store metadata, table and records
         dataset = store_dataset(
             db=db,
             filename=filename,
@@ -113,6 +133,20 @@ async def upload_dataset(
             detail="Dataset storage failed$2002$"
         )
 
+    except HTTPException:
+        raise
+
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Unexpected dataset upload failure for filename=%s",
+            filename,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected error occurred while uploading the dataset."
+        )
+
     finally:
         await file.close()
 
@@ -129,7 +163,7 @@ def list_datasets(
         .select_from(Dataset)
         .where(Dataset.user_id == current_user.user_id)
     )
-    
+
     total = db.scalar(total_statement)
 
     statement = (
@@ -248,4 +282,4 @@ def retrieve_dataset_profile(
         raise HTTPException(
             status_code=409,
             detail=str(e)
-        ) from e 
+        ) from e

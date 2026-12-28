@@ -1,5 +1,6 @@
 import os
 import requests
+import mimetypes
 import streamlit as st
 
 API_BASE_URL = os.getenv(
@@ -68,6 +69,11 @@ def _request(method, endpoint, **kwargs):
 
 
 def upload_dataset(file):
+    content_type = (
+        mimetypes.guess_type(file.name)[0]
+        or "application/octet-stream"
+    )
+
     return _request(
         "POST",
         "/datasets/upload",
@@ -75,9 +81,9 @@ def upload_dataset(file):
             "file": (
                 file.name,
                 file.getvalue(),
-                "text/csv"
+                content_type
             )
-        }
+        },
     )
 
 

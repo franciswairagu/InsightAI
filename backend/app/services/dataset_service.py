@@ -1,5 +1,7 @@
 import re
+import time
 import zipfile
+import pandas as pd
 from io import BytesIO
 from uuid import uuid4
 from sqlalchemy.orm import Session
@@ -16,8 +18,9 @@ from sqlalchemy import inspect as sqlalchemy_inspect
 from backend.app.database.connection import engine
 from backend.app.database.query_models import QueryHistory
 from decimal import Decimal
-import pandas as pd
+import logging
 
+logger = logging.getLogger(__name__)
 
 class CSVValidationError(Exception):
     pass
@@ -160,7 +163,7 @@ def map_pandas_types(
 ):
     name = column_name.lower()
 
-    # Detect date columns 
+    # Detect date columns
     if "date" in name or name.endswith("_at"):
         parsed_dates = pd.to_datetime(series, errors="coerce")
 
@@ -172,7 +175,7 @@ def map_pandas_types(
 
             return DateTime if has_time else Date
 
-    # Detect Monetary columns 
+    # Detect Monetary columns
     money_keywords = (
         "price", "amount", "revenue", "cost",
         "salary", "total", "profit"
@@ -181,11 +184,11 @@ def map_pandas_types(
     if any(keyword in name for keyword in money_keywords):
         return Numeric(14, 2)
 
-    # Detect boolean columns 
+    # Detect boolean columns
     if pd.api.types.is_bool_dtype(series):
         return Boolean
 
-    # Detect integers, including nullable whole numbers 
+    # Detect integers, including nullable whole numbers
     if pd.api.types.is_integer_dtype(series):
         return Integer
 
@@ -197,7 +200,7 @@ def map_pandas_types(
 
         return Numeric(14, 4)
 
-    # Default to text 
+    # Default to text
     return Text()
 
 
@@ -286,7 +289,7 @@ def load_excel(file_content: bytes, extension: str) -> pd.DataFrame:
         df = pd.read_excel(
             BytesIO(file_content),
             engine=engine,
-            sheet_name=0, 
+            sheet_name=0,
         )
 
     except ImportError:
@@ -352,52 +355,81 @@ def inspect_dataframe(df: pd.DataFrame) -> dict:
 def inspect_csv(file_content: bytes) -> dict:
     df = load_csv(file_content)
     return inspect_dataframe(df)
-    
+
+
+def iter_record_batches(
+        df: pd.DataFrame,
+        database_columns: list[str],
+        batch_size: int = 1000
+):
+    """Yield converted database records in manageable batches"""
+
+    if len(database_columns) != len(df.columns):
+        raise ValueError("Database columns do not match Dataframe columns.")
+
+    # Infer each column's type only once
+    columns_specs = []
+
+    for position, database_name in enumerate(database_columns):
+        original_name = df.columns[position]
+        series = df.iloc[:, position]
+        sql_type = map_pandas_types(series, original_name)
+
+        if sql_type is Date:
+            kind = "date"
+        elif sql_type is DateTime:
+            kind = "datetime"
+        elif isinstance(sql_type, Numeric):
+            kind = "numeric"
+        elif sql_type is Integer:
+            kind = "integer"
+        else:
+            kind = "other"
+
+        columns_specs.append((database_name, kind))
+
+    batch = []
+
+    for row in df.itertuples(index=False, name=None):
+        record = {}
+
+        for position,(database_name, kind) in enumerate(columns_specs):
+            value = row[position]
+
+            if pd.isna(value):
+                value = None
+            elif kind == "date":
+                value = pd.to_datetime(value).date()
+            elif kind == "datetime":
+                value = pd.to_datetime(value).to_pydatetime()
+            elif kind == "numeric":
+                value = Decimal(str(value))
+            elif kind == "integer":
+                value = int(value)
+
+            record[database_name] = value
+
+        batch.append(record)
+
+        if len(batch) >= batch_size:
+            yield batch
+            batch = []
+
+    if batch:
+        yield batch
+
 
 def prepare_records(
         df: pd.DataFrame,
         database_columns: list[str]
 ) -> list[dict]:
+    """Return all converted records: Useful for tests and smaller datasets"""
 
-    records = []
-
-    for row in df.itertuples(index=False, name=None):
-        record = {}
-
-        for position, database_name in enumerate(database_columns):
-            original_name = df.columns[position]
-            series = df.iloc[:, position]
-            value = row[position]
-
-            if pd.isna(value):
-                value = None
-
-            elif isinstance(
-                map_pandas_types(series, original_name),
-                Date
-            ):
-                value = pd.to_datetime(value).date()
-
-            elif isinstance(
-                map_pandas_types(series, original_name),
-                DateTime
-            ):
-                value = pd.to_datetime(value).to_pydatetime()
-
-            elif isinstance(map_pandas_types(series, original_name), Numeric):
-                value = Decimal(str(value))
-
-            elif isinstance(
-                map_pandas_types(series, original_name),
-                Integer 
-            ):
-                value = int(value)
-
-            record[database_name] = value
-
-        records.append(record)
-
-    return records
+    return [
+        record
+        for batch in iter_record_batches(df, database_columns)
+        for record in batch
+    ]
 
 
 def store_dataset(
@@ -408,12 +440,14 @@ def store_dataset(
         user_id: int,
 ) -> Dataset:
 
+    stage_started = time.perf_counter()
+
     database_columns = make_unique_column_names(
         df.columns.tolist()
     )
 
     try:
-        # Register dataset metadata 
+        # Register dataset metadata
         dataset = register_dataset(
             db=db,
             filename=filename,
@@ -422,7 +456,15 @@ def store_dataset(
             user_id=user_id
         )
 
-        # Build it's physical PostgreSQL table 
+        logger.info(
+            "Upload dataset_id=%s stage=metadata_registration duration=%.2fs",
+            dataset.dataset_id,
+            time.perf_counter() - stage_started
+        )
+
+        stage_started = time.perf_counter()
+
+        # Build it's physical PostgreSQL table
         dynamic_table, metadata, database_columns = (
             build_dynamic_table(
                 df,
@@ -430,7 +472,7 @@ def store_dataset(
             )
         )
 
-        # Create table using the session's connection 
+        # Create table using the session's connection
         connection = db.connection()
 
         dynamic_table.create(
@@ -438,24 +480,47 @@ def store_dataset(
             checkfirst=False
         )
 
-        # Prepare and insert CSV records 
-        records = prepare_records(
-            df, 
-            database_columns
+        logger.info(
+            "Upload dataset_id=%s stage=table_creation duration=%.2fs",
+            dataset.dataset_id,
+            time.perf_counter() - stage_started
         )
 
-        if records:
+        stage_started = time.perf_counter()
+
+        # Insert records in batches
+        for batch in iter_record_batches(
+            df,
+            database_columns,
+            batch_size=100
+        ):
             db.execute(
                 dynamic_table.insert(),
-                records
+                batch
             )
 
-        # Update dataset status 
+        logger.info(
+            "Upload dataset_id=%s stage=record_insertion duration=%.2fs",
+            dataset.dataset_id,
+            time.perf_counter() - stage_started
+        )
+
+        stage_started = time.perf_counter()
+
+        # Update dataset status
         dataset.status = "stored"
 
-        # Commit metadata, table and rows together 
+        # Commit metadata, table and rows together
         db.commit()
         db.refresh(dataset)
+
+        logger.info(
+            "Upload dataset_id=%s stage=commit duration=%.2fs total=%.2fs rows=%s",
+            dataset.dataset_id,
+            time.perf_counter() - stage_started,
+            # time.perf_counter() - started,
+            len(df)
+        )
 
         return dataset
 
