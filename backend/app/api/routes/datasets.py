@@ -63,6 +63,12 @@ async def upload_dataset(
         )
 
     try:
+        logger.info(
+            "UPLOAD START filename=%s user_id=%s",
+            filename,
+            current_user.user_id,
+        )
+
         # Read uploaded file
         started = time.perf_counter()
         file_content = await file.read(MAX_FILE_SIZE + 1)
@@ -72,6 +78,13 @@ async def upload_dataset(
                 status_code=413,
                 detail="File exceeds the 20 MB upload limit."
             )
+
+        logger.info(
+            "UPLOAD FILE RECEIVED filename=%s size_mb=%.2f duration=%.2fs",
+            filename,
+            len(file_content) / (1024 * 1024),
+            time.perf_counter() - started,
+        )
 
         stage_started = time.perf_counter()
 
@@ -102,6 +115,13 @@ async def upload_dataset(
             df=df,
             report=report,
             user_id=current_user.user_id
+        )
+
+        logger.info(
+            "UPLOAD COMPLETE filename=%s dataset_id=%s total_duration=%.2fs",
+            filename,
+            dataset.dataset_id,
+            time.perf_counter() - started,
         )
 
 

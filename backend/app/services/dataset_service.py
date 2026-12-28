@@ -492,7 +492,7 @@ def store_dataset(
         for batch in iter_record_batches(
             df,
             database_columns,
-            batch_size=100
+            batch_size=1000
         ):
             db.execute(
                 dynamic_table.insert(),
