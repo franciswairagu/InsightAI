@@ -441,6 +441,7 @@ def store_dataset(
 ) -> Dataset:
 
     stage_started = time.perf_counter()
+    total_started = time.perf_counter()
 
     database_columns = make_unique_column_names(
         df.columns.tolist()
@@ -488,16 +489,37 @@ def store_dataset(
 
         stage_started = time.perf_counter()
 
-        # Insert records in batches
-        for batch in iter_record_batches(
-            df,
-            database_columns,
-            batch_size=1000
-        ):
-            db.execute(
-                dynamic_table.insert(),
-                batch
-            )
+        # Bulk insert records using PostgreSQL COPY
+        connection = db.connection()
+
+        raw_connection = connection.connection.driver_connection
+
+        preparer = connection.dialect.identifier_preparer
+
+        qualified_table = (
+            f"{preparer.quote_schema(dynamic_table.schema)}."
+            f"{preparer.quote(dynamic_table.name)}"
+        )
+
+        quoted_columns = ", ".join(
+            preparer.quote(column)
+            for column in database_columns
+        )
+
+        copy_sql = (
+            f"COPY {qualified_table} ({quoted_columns}) FROM STDIN"
+        )
+
+        with raw_connection.cursor().copy(copy_sql) as copy:
+            for batch in iter_record_batches(
+                df,
+                database_columns,
+                batch_size=1000
+            ):
+                for record in batch:
+                    copy.write_row(
+                        tuple(record[column] for column in database_columns)
+                    )
 
         logger.info(
             "Upload dataset_id=%s stage=record_insertion duration=%.2fs",
@@ -515,10 +537,16 @@ def store_dataset(
         db.refresh(dataset)
 
         logger.info(
-            "Upload dataset_id=%s stage=commit duration=%.2fs total=%.2fs rows=%s",
+            "Upload dataset_id=%s stage=commit duration=%.2fs rows=%s",
             dataset.dataset_id,
             time.perf_counter() - stage_started,
-            # time.perf_counter() - started,
+            len(df)
+        )
+
+        logger.info(
+            "Upload dataset_id=%s stage=complete total_duration=%.2fs rows=%s",
+            dataset.dataset_id,
+            time.perf_counter() - total_started,
             len(df)
         )
 
