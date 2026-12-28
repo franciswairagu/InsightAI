@@ -357,22 +357,25 @@ def inspect_csv(file_content: bytes) -> dict:
     return inspect_dataframe(df)
 
 
+
 def iter_record_batches(
-        df: pd.DataFrame,
-        database_columns: list[str],
-        batch_size: int = 1000
+    df: pd.DataFrame,
+    database_columns: list[str],
+    batch_size: int = 1000,
 ):
-    """Yield converted database records in manageable batches"""
+    """Yield converted database records as tuples."""
 
     if len(database_columns) != len(df.columns):
-        raise ValueError("Database columns do not match Dataframe columns.")
+        raise ValueError(
+            "Database columns do not match DataFrame columns."
+        )
 
-    # Infer each column's type only once
     columns_specs = []
 
     for position, database_name in enumerate(database_columns):
         original_name = df.columns[position]
         series = df.iloc[:, position]
+
         sql_type = map_pandas_types(series, original_name)
 
         if sql_type is Date:
@@ -383,17 +386,19 @@ def iter_record_batches(
             kind = "numeric"
         elif sql_type is Integer:
             kind = "integer"
+        elif sql_type is Boolean:
+            kind = "boolean"
         else:
             kind = "other"
 
-        columns_specs.append((database_name, kind))
+        columns_specs.append(kind)
 
     batch = []
 
     for row in df.itertuples(index=False, name=None):
-        record = {}
+        values = []
 
-        for position,(database_name, kind) in enumerate(columns_specs):
+        for position, kind in enumerate(columns_specs):
             value = row[position]
 
             if pd.isna(value):
@@ -407,9 +412,9 @@ def iter_record_batches(
             elif kind == "integer":
                 value = int(value)
 
-            record[database_name] = value
+            values.append(value)
 
-        batch.append(record)
+        batch.append(tuple(values))
 
         if len(batch) >= batch_size:
             yield batch
@@ -417,6 +422,7 @@ def iter_record_batches(
 
     if batch:
         yield batch
+
 
 
 def prepare_records(
@@ -516,10 +522,8 @@ def store_dataset(
                 database_columns,
                 batch_size=1000
             ):
-                for record in batch:
-                    copy.write_row(
-                        tuple(record[column] for column in database_columns)
-                    )
+                for row in batch:
+                    copy.write_row(row)
 
         logger.info(
             "Upload dataset_id=%s stage=record_insertion duration=%.2fs",
