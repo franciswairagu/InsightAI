@@ -129,7 +129,7 @@ def _render_welcome():
             )
             st.markdown(
                 '<div class="dashboard-welcome-title">'
-                'Welcome to <span>Nexora</span>'
+                'Welcome to <span class="nexora-nex">Nex</span><span class="nexora-ora">ora</span>'
                 '</div>',
                 unsafe_allow_html=True,
             )

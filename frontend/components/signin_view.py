@@ -135,7 +135,7 @@ def render_signin_page():
 
     st.html("""
     <div class="signin-footer">
-        <strong>NEXORA</strong>
+        <strong><span style="color:#FFFFFF;">NEX</span><span style="color:#FF2D8D;">ORA</span></strong>
         <p>
             An AI-powered business intelligence platform that turns raw datasets
             into actionable insights through natural-language queries, automated

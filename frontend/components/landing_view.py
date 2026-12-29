@@ -344,7 +344,7 @@ def render_landing_page():
     st.html(
         dedent("""
         <div class="landing-footer">
-            <strong style="color:#E8ECF5;">Insight<span style="color:#FF2D8D;">AI</span></strong>
+            <strong><span style="color:#FFFFFF;">NEX</span><span style="color:#FF2D8D;">ORA</span></strong>
             &nbsp; · &nbsp; Turn your data into decisions.
             <span style="float:right;">AI-powered analytics</span>
         </div>

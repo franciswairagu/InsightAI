@@ -153,6 +153,12 @@ def apply_custom_theme():
         .st-key-dashboard_hero .dashboard-welcome-title span {
             color: #FF2D8D;
         }
+        .st-key-dashboard_hero .dashboard-welcome-title .nexora-nex {
+            color: #FFFFFF;
+        }
+        .st-key-dashboard_hero .dashboard-welcome-title .nexora-ora {
+            color: #FF2D8D;
+        }
 
         .st-key-dashboard_hero .dashboard-welcome-description {
             color: #C2CCE0;
