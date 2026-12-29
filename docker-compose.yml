@@ -35,9 +35,6 @@ services:
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL}
 
-    ports:
-      - "8000:8000"
-
     depends_on:
       db:
         condition: service_healthy
@@ -65,14 +62,14 @@ services:
       API_BASE_URL: http://backend:8000/api/v1
 
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
 
     depends_on:
       backend:
         condition: service_healthy
 
     volumes:
-      - ./.streamlit/secrets.toml:/app/.streamlit/secrets.toml:ro
+      - ./.streamlit/secrets.toml:/etc/secrets/secrets.toml:ro
 
 volumes:
   postgres_data:
