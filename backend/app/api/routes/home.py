@@ -5,7 +5,7 @@ router = APIRouter()
 @router.get("/")
 def home():
     return {
-        "message": "Welcome to InsightAI",
-        "description": "Ask your business data anything",
+        "message": "Welcome to Nexora",
+        "description": "Discover what comes next.",
         "version": "0.1.0"
     }

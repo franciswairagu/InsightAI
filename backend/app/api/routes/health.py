@@ -6,6 +6,6 @@ router = APIRouter()
 def health_check():
     return {
         "status": "healthy",
-        "application": "InsightAI",
-        "message": "InsighAI backend is running successfully"
+        "application": "Nexora",
+        "message": "Nexora backend is running successfully"
     }

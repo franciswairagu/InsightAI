@@ -97,7 +97,7 @@ def _render_automatic_charts(columns: list):
 def render_insights(insights: list):
     """Display automatically generated dataset insights"""
 
-    st.subheader("What InsightAI discovered")
+    st.subheader("What Nexora discovered")
 
     if not insights:
         st.info("No significant patterns were detected.")
@@ -220,7 +220,7 @@ def render_dataset_profile(profile: dict):
     st.subheader("Automatic Visual Analytics")
 
     st.caption(
-        "InsightAI selects visualizations based on each column's "
+        "Nexora selects visualizations based on each column's "
         "data type and number of distinct values."
     )
 

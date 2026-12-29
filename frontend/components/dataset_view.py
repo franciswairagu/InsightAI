@@ -17,7 +17,7 @@ from frontend.components.profile_view import render_dataset_profile
 def _render_upload():
     """Render CSV upload and automatic profiling."""
     st.subheader("Upload a dataset")
-    st.caption("Add CSV or Excel files to your InsightAI workspace. Maximum size: 20 MB.")
+    st.caption("Add CSV or Excel files to your Nexora workspace. Maximum size: 20 MB.")
 
     uploaded_file = st.file_uploader(
         "Choose a CSV file",
@@ -211,7 +211,7 @@ def _render_schema(datasets):
     """Render database schema inspection."""
     st.subheader("Dataset schema")
     st.caption(
-        "Inspect how InsightAI stores your dataset in PostgreSQL, "
+        "Inspect how Nexora stores your dataset in PostgreSQL, "
         "including database column names and inferred data types."
     )
 

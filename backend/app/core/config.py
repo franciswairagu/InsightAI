@@ -2,10 +2,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
 
-    APP_NAME: str = "InsightAI"
+    APP_NAME: str = "Nexora"
     APP_VERSION: str = "0.1.0"
     APP_DESCRIPTION: str = (
-        "Natural Language Business Intelligence Platform"
+        "AI-Powered Data Intelligence Platform"
     )
 
     APP_PREFIX: str = "/api/v1"

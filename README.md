@@ -1,14 +1,35 @@
-# InsightAI
+# Nexora
 
-**Ask questions about your data. Get insights, not just queries.**
+**Discover what comes next.**
 
-InsightAI is an AI-powered business intelligence platform that helps users explore datasets, understand patterns, and extract insights using natural language.
+Nexora is an AI-powered data intelligence platform that transforms raw datasets into actionable business insights.
 
-Users can upload CSV and Excel files, inspect dataset structures, explore data quality statistics, and ask questions without writing SQL manually.
+Upload your data, automatically discover its structure and quality, ask questions in natural language, and explore analytical results through AI-generated SQL and interactive visualizations.
 
-Powered by FastAPI, PostgreSQL, and Google's Gemini API, InsightAI translates natural-language questions into SQL, validates generated queries, executes supported read-only operations, and presents results through an interactive Streamlit interface.
+## Core capabilities
 
-The goal is to make data analysis more accessible by combining AI-assisted querying with practical data exploration and visualization tools.
+- Dataset ingestion and management.
+- Automated data profiling.
+- Data quality analysis.
+- Natural-language analytics.
+- AI-generated SQL.
+- SQL validation and secure execution.
+- Interactive data visualizations.
+- Query history.
+- AI-powered business insights.
+
+## Technology stack
+
+- Python
+- FastAPI
+- Streamlit
+- PostgreSQL
+- SQLAlchemy
+- Alembic
+- Gemini AI
+- SQLGlot
+- Plotly
+- Docker
 
 ---
 
@@ -51,7 +72,7 @@ The goal is to make data analysis more accessible by combining AI-assisted query
 
 ## Architecture
 
-InsightAI uses a frontend-backend architecture.
+Nexora uses a frontend-backend architecture.
 
 ```text
                     USER
@@ -103,7 +124,7 @@ InsightAI uses a frontend-backend architecture.
 ## Project Structure
 
 ```text
-InsightAI/
+Nexora/
 │
 ├── backend/
 │   └── app/
@@ -163,7 +184,7 @@ InsightAI/
 
 ```bash
 git clone <YOUR_REPOSITORY_URL>
-cd InsightAI
+cd Nexora
 ```
 
 ### 2. Create a virtual environment
@@ -244,7 +265,7 @@ http://localhost:8501
 
 ## Running with Docker
 
-InsightAI can also run as a multi-container application.
+Nexora can also run as a multi-container application.
 
 ### 1. Configure Docker environment variables
 
@@ -317,7 +338,7 @@ Dataset metadata and column information are stored separately.
 
 ### 2. Data Profiling
 
-InsightAI analyzes uploaded datasets and generates descriptive statistics and data quality information.
+Nexora analyzes uploaded datasets and generates descriptive statistics and data quality information.
 
 Users can explore:
 - Numerical summary statistics.
@@ -358,7 +379,7 @@ Valid queries are executed against PostgreSQL, and their results are returned to
 
 ### 6. Results and Visualization
 
-InsightAI presents query results and generates appropriate visualizations to help users understand their data.
+Nexora presents query results and generates appropriate visualizations to help users understand their data.
 
 Query history allows users to revisit previous analyses, including their questions, SQL queries, results, and visualizations.
 
@@ -412,7 +433,7 @@ For complete endpoint definitions, visit `/docs` while the backend is running.
 
 ## Current Development Status
 
-InsightAI is under active development.
+Nexora is under active development.
 
 The core application currently includes:
 
@@ -435,7 +456,7 @@ Development is focused on improving reliability, usability, and preparing the pl
 ## Future Improvements
 
 ### Data Connectivity
-- **Direct Database Connections:** Allow users to connect external databases directly to InsightAI instead of uploading files.
+- **Direct Database Connections:** Allow users to connect external databases directly to Nexora instead of uploading files.
 - Support PostgreSQL, MySQL, and Microsoft SQL Server.
 - Securely store and manage database connection credentials.
 - Provide database, schema, and table discovery.

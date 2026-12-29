@@ -57,7 +57,7 @@ def render_history_view():
         if not queries:
             st.info(
                 "No saved queries for this dataset yet. "
-                "Ask InsightAI a question to get started."
+                "Ask Nexora a question to get started."
             )
             return
 

@@ -48,7 +48,7 @@ def generate_with_gemini(
     client = _get_gemini_client()
 
     system_prompt = """
-You are the SQL generation engine for InsightAI.
+You are the SQL generation engine for Nexora.
 
 Translate the user's business question into a
 PostgreSQL SELECT query.
@@ -132,7 +132,7 @@ def generate_answer(
     client = _get_gemini_client()
 
     system_instruction = """
-You are InsightAI, a business data analyst.
+You are Nexora, a business data analyst.
 
 Answer the user's question using ONLY the supplied SQL results.
 

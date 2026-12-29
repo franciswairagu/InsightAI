@@ -1,9 +1,10 @@
 from textwrap import dedent
 import streamlit as st
+from pathlib import Path
 
 
 def render_landing_page():
-    """Render the public InsightAI landing page."""
+    """Render the public Nexora landing page."""
 
     st.html(
         dedent("""
@@ -179,21 +180,23 @@ def render_landing_page():
         """),
     )
 
+    brand_logo = Path(__file__).resolve().parent.parent / "assets" / "brand" / "nexora-logo-light.svg"
+    st.image(
+        str(brand_logo),
+        width=180,
+    )
+
     st.html(
         dedent("""
         <div class="landing-wrapper">
-            <div class="landing-brand">
-                Insight<span>AI</span>
-            </div>
-
             <div class="hero">
                 <div class="hero-tag">
-                    ✦ AI-POWERED BUSINESS INTELLIGENCE
+                    ✦ AI-POWERED DATA INTELLIGENCE
                 </div>
 
                 <h1>
-                    Turn your data into
-                    <span>decisions.</span>
+                    Discover what
+                    <span>comes next.</span>
                 </h1>
 
                 <p>
@@ -259,7 +262,7 @@ def render_landing_page():
         (
             "📂",
             "Upload your data",
-            "Bring your CSV datasets into one workspace and let InsightAI prepare them for analysis.",
+            "Bring your datasets into Nexora and prepare them for intelligent analysis.",
         ),
         (
             "💬",
@@ -320,7 +323,7 @@ def render_landing_page():
 
     steps = [
         ("01", "Upload", "Upload a CSV dataset you want to explore."),
-        ("02", "Ask", "Ask InsightAI questions about your data."),
+        ("02", "Ask", "Ask Nexora questions about your data."),
         ("03", "Discover", "Explore results and uncover useful insights."),
     ]
 

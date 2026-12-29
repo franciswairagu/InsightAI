@@ -20,8 +20,8 @@ from frontend.services.auth_api import authenticate_with_google
 
 # Page configuration
 st.set_page_config(
-    page_title="InsightAI",
-    page_icon="📊",
+    page_title="Nexora — Discover what comes next.",
+    page_icon="frontend/assets/brand/nexora-favicon.svg",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -74,14 +74,14 @@ pages = [
     "Sign In",
     "Dashboard",
     "Datasets",
-    "Ask InsightAI",
+    "Ask Nexora",
     "Query History",
 ]
 
 protected_pages = [
     "Dashboard",
     "Datasets",
-    "Ask InsightAI",
+    "Ask Nexora",
     "Query History",
 ]
 
@@ -129,8 +129,8 @@ def is_backend_authenticated():
         and st.session_state.get("backend_user")
     )
 
-# Google to InsightAI authentication
-# If Google login has succeeded but InsightAI has not
+# Google to Nexora authentication
+# If Google login has succeeded but Nexora has not
 # authenticated the user, exchange the Google token now.
 #
 # This runs BEFORE rendering public pages so the user
@@ -160,7 +160,7 @@ if st.user.is_logged_in and not is_backend_authenticated():
         st.session_state.pop("access_token", None)
 
         st.error(
-            "InsightAI could not complete authentication. "
+            "Nexora could not complete authentication. "
             "Please sign in again."
         )
 
@@ -213,16 +213,10 @@ with st.container(key="topbar"):
     )
 
     with brand:
-        st.markdown(
-            """
-            <a href="?page=Landing" target="_self"
-               style="text-decoration: none;">
-                <div class="brand">
-                    Insight<span>AI</span>
-                </div>
-            </a>
-            """,
-            unsafe_allow_html=True,
+        brand_logo = Path(__file__).resolve().parent / "assets" / "brand" / "nexora-logo-light.svg"
+        st.image(
+            str(brand_logo),
+            width=180,
         )
 
     with nav:
@@ -260,7 +254,7 @@ if page == "Dashboard":
 elif page == "Datasets":
     render_dataset_view()
 
-elif page == "Ask InsightAI":
+elif page == "Ask Nexora":
     render_ask_view()
 
 elif page == "Query History":

@@ -1,9 +1,10 @@
 
 import streamlit as st
+from pathlib import Path
 
 
 def render_signin_page():
-    """Render the InsightAI authentication page."""
+    """Render the Nexora authentication page."""
 
     st.html("""
     <style>
@@ -85,22 +86,26 @@ def render_signin_page():
     </style>
     """)
 
-    st.html('<div class="signin-logo">Insight<span>AI</span></div>')
+    brand_logo = Path(__file__).resolve().parent.parent / "assets" / "brand" / "nexora-logo-light.svg"
+    st.image(
+        str(brand_logo),
+        width=180,
+    )
 
     with st.container(key="signin_card"):
 
         st.html("""
         <div class="signin-heading">
-            <h1>Welcome to InsightAI</h1>
+            <h1>Discover what comes next.</h1>
             <p>
-                Create your account or sign in with Google to start turning
-                your data into meaningful business insights.
+                AI-powered data intelligence for better business decisions.
+                Sign in with Google to connect with your data.
             </p>
         </div>
         """)
 
         if st.user.is_logged_in:
-            st.info("Completing your InsightAI sign-in...")
+            st.info("Completing your Nexora sign-in...")
 
         else:
             if st.button(
@@ -130,12 +135,12 @@ def render_signin_page():
 
     st.html("""
     <div class="signin-footer">
-        <strong>Insight<span>AI</span></strong>
+        <strong>NEXORA</strong>
         <p>
             An AI-powered business intelligence platform that turns raw datasets
             into actionable insights through natural-language queries, automated
             profiling and interactive visualization.
         </p>
-        <small>© 2026 InsightAI. All rights reserved.</small>
+        <small>© 2026 Nexora. All rights reserved.</small>
     </div>
     """)

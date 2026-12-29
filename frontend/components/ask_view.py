@@ -160,8 +160,11 @@ def render_kpi(result):
 
 
 def render_ask_view():
-    st.title("Ask InsightAI")
-    st.caption("Ask questions about your data in plain English.")
+    st.title("Ask Nexora")
+    st.caption(
+        "Ask questions about your data in plain English. Nexora generates "
+        "and validates SQL, then presents the results as understandable insights."
+    )
 
     # Load available datasets 
     try:
@@ -210,7 +213,7 @@ def render_ask_view():
 
     st.subheader("What would you like to know?")
 
-    with st.form("ask_insight_form"):
+    with st.form("ask_nexora_form"):
         question = st.text_area(
             "Your question",
             placeholder=(
@@ -220,7 +223,7 @@ def render_ask_view():
         )
 
         submitted = st.form_submit_button(
-            "Ask InsightAI",
+            "Ask Nexora",
             type="primary",
             width="stretch"
         )
@@ -257,7 +260,7 @@ def render_ask_view():
         return
 
     st.divider()
-    st.subheader("InsightAI's answer")
+    st.subheader("Nexora's answer")
 
     st.success(result.get("answer", "No answer was returned."))
 

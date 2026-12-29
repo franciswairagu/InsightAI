@@ -61,7 +61,7 @@ def _request(method, endpoint, **kwargs):
 
     except requests.exceptions.ConnectionError as error:
         raise APIError(
-            "Cannot connect to InsightAI's backend."
+            "Cannot connect to Nexora's backend."
             "Check that the FastAPI server is running."
         ) from error
 
