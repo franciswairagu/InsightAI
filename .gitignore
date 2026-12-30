@@ -30,3 +30,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Ignore new data files while retaining existing tracked datasets
+data/*
+!data/

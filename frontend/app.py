@@ -16,6 +16,7 @@ from frontend.components.history_view import render_history_view
 from frontend.components.landing_view import render_landing_page
 from frontend.components.signin_view import render_signin_page
 from frontend.services.auth_api import authenticate_with_google
+from frontend.components.admin_view import render_admin_view
 
 
 # Page configuration
@@ -78,11 +79,17 @@ pages = [
     "Query History",
 ]
 
+backend_user = st.session_state.get("backend_user") or {}
+
+if backend_user.get("role") == "admin":
+    pages.append("Admin")
+
 protected_pages = [
     "Dashboard",
     "Datasets",
     "Ask Nexora",
     "Query History",
+    "Admin"
 ]
 
 
@@ -259,3 +266,6 @@ elif page == "Ask Nexora":
 
 elif page == "Query History":
     render_history_view()
+
+elif page == "Admin":
+    render_admin_view()

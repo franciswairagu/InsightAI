@@ -153,3 +153,42 @@ def delete_dataset(dataset_id):
         "DELETE",
         f"/datasets/{dataset_id}"
     )
+
+
+def get_admin_stats():
+    return _request("GET", "/admin/stats")
+
+
+def list_admin_users(limit=20, offset=0, search=None):
+    params = {
+        "limit": limit,
+        "offset": offset,
+    }
+
+    if search and search.strip():
+        params["search"] = search.strip()
+
+    return _request(
+        "GET",
+        "/admin/users",
+        params=params
+    )
+
+
+def update_admin_user_role(user_id, role):
+    return _request(
+        "PATCH",
+        f"/admin/users/{user_id}/role",
+        json={"role": role}
+    )
+
+
+def list_admin_datasets(limit=20, offset=0):
+    return _request(
+        "GET",
+        "/admin/datasets",
+        params={
+            "limit": limit,
+            "offset": offset
+        },
+    )

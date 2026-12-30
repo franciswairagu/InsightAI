@@ -182,7 +182,7 @@ def list_all_datasets(
             row_count=dataset.row_count,
             column_count=dataset.column_count,
             status=dataset.status,
-            created_at=dataset.creates_at,
+            created_at=dataset.created_at,
         )
         for dataset, owner_email in rows
     ]
