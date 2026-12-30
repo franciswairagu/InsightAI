@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from backend.app.core.config import settings
 from backend.app.api.routes import (
     home, health, about, customers,
-    datasets, auth
+    datasets, auth, admin
 )
 from backend.app.api.routes.queries import (
     router as queries_router,
@@ -66,4 +66,10 @@ app.include_router(history_router)
 app.include_router(
     auth.router,
     prefix=settings.APP_PREFIX,
+)
+
+app.include_router(
+    admin.router,
+    prefix=f"{settings.APP_PREFIX}/admin",
+    tags=["Admin",]
 )

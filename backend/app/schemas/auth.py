@@ -12,6 +12,7 @@ class UserResponse(BaseModel):
     email: str
     full_name: str | None = None
     profile_picture: str | None = None
+    role: str
 
 
 class AuthResponse(BaseModel):

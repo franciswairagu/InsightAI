@@ -8,6 +8,15 @@ from backend.app.core.config import settings
 from backend.app.database.user_models import User
 
 
+def _is_bootstrap_admin(email: str) -> bool:
+    admin_emails = {
+        item.strip().casefold()
+        for item in settings.ADMIN_EMAILS.split(",")
+        if item.strip()
+    }
+
+    return email.strip().casefold() in admin_emails
+
 def verify_google_token(token: str) -> dict:
     """
     Verify a google ID token and return its trusted claims
@@ -40,6 +49,7 @@ def get_or_create_user(db: Session, claims: dict) -> User:
     """
 
     google_sub = claims["sub"]
+    email = claims["email"].strip()
 
     user = (
         db.query(User)
@@ -48,9 +58,12 @@ def get_or_create_user(db: Session, claims: dict) -> User:
     )
 
     if user:
-        user.email = claims["email"]
+        user.email = email
         user.full_name = claims.get("name")
         user.profile_picture = claims.get("picture")
+
+        if _is_bootstrap_admin(email):
+            user.role = "admin"
 
         db.commit()
         db.refresh(user)
@@ -59,9 +72,10 @@ def get_or_create_user(db: Session, claims: dict) -> User:
 
     user = User(
         google_sub=google_sub,
-        email=claims["email"],
+        email=email,
         full_name=claims.get("name"),
         profile_picture=claims.get("picture"),
+        role="admin" if _is_bootstrap_admin(email) else "user",
     )
 
     db.add(user)
